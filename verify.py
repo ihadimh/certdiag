@@ -34,8 +34,13 @@ def run_tests() -> tuple[bool, str]:
         [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-v"],
         cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
     tail = (proc.stderr or proc.stdout).strip().splitlines()
-    for line in tail[-4:]:
+    # 失败时多打几行，并突出 FAIL/ERROR 用例名；否则只看到 "FAILED (failures=1)"
+    show = tail[-12:]
+    for line in show:
         print("    " + line)
+    for line in tail:
+        if line.startswith(("FAIL:", "ERROR:")):
+            print("    " + line)
     return proc.returncode == 0, "\n".join(tail[-4:])
 
 
