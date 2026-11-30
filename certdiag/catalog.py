@@ -24,11 +24,17 @@ from __future__ import annotations
 
 import ctypes
 import os
+import sys
 from ctypes import wintypes
 from pathlib import Path
 
-_crypt32 = ctypes.WinDLL("wintrust", use_last_error=True)  # CryptCATAdmin* 由 wintrust 导出
-_kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+from .errors import UnsupportedPlatformError
+
+# 延迟加载：非 Windows 上 import certdiag 不能因为 WinDLL 直接崩掉
+_crypt32 = None
+_kernel32 = None
+HAS_CTX2 = False
+HAS_HASH2 = False
 
 HCATADMIN = wintypes.HANDLE
 HCATINFO = wintypes.HANDLE
@@ -54,11 +60,17 @@ def _has(name: str) -> bool:
         return False
 
 
-HAS_CTX2 = _has("CryptCATAdminAcquireContext2")
-HAS_HASH2 = _has("CryptCATAdminCalcHashFromFileHandle2")
-
-
 def _bind():
+    global _crypt32, _kernel32, HAS_CTX2, HAS_HASH2
+    if _crypt32 is not None:
+        return
+    if sys.platform != "win32":
+        raise UnsupportedPlatformError("目录签名检测仅支持 Windows")
+    _crypt32 = ctypes.WinDLL("wintrust", use_last_error=True)  # CryptCATAdmin* 由 wintrust 导出
+    _kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    HAS_CTX2 = _has("CryptCATAdminAcquireContext2")
+    HAS_HASH2 = _has("CryptCATAdminCalcHashFromFileHandle2")
+
     # 旧接口一定存在
     _crypt32.CryptCATAdminAcquireContext.argtypes = [
         ctypes.POINTER(HCATADMIN), ctypes.c_void_p, wintypes.LPCWSTR, wintypes.DWORD]
@@ -103,7 +115,9 @@ def _bind():
         _crypt32.CryptCATAdminCalcHashFromFileHandle2.restype = wintypes.BOOL
 
 
-_bind()
+# Windows 上保持原来的导入即加载；非 Windows 只延迟到调用时报类型化错误
+if sys.platform == "win32":
+    _bind()
 
 
 class CatalogResult(dict):
@@ -149,6 +163,7 @@ def _hash_file(admin, handle, alg: str | None) -> bytes:
 
 
 def find_catalog(path: str | os.PathLike) -> CatalogResult:
+    _bind()
     """查找覆盖该文件的 .cat。找不到时 found=False，不抛异常。"""
     p = str(Path(path))
     result = CatalogResult(catalog_path=None, member_tag=None,

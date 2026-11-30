@@ -1,0 +1,29 @@
+name: linux-smoke
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: import / --version（非 Windows 不能崩）
+        run: |
+          python -m certdiag --version
+          python -c "import certdiag.catalog, certdiag.winverify; print('imports ok')"
+      - name: 纯逻辑测试
+        run: |
+          python -m unittest \
+            tests.test_platform \
+            tests.test_attrib \
+            tests.test_evidence \
+            tests.test_rules \
+            tests.test_pe_structure \
+            tests.test_benchmark \
+            tests.test_timestamp \
+            tests.test_outputs

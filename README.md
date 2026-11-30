@@ -117,6 +117,9 @@ python -m certdiag --ui
 
 环境要求：Windows + PowerShell（系统自带）+ Python 3.10+，**无第三方依赖**。
 
+非 Windows：可以 `import certdiag`、跑 `--version` 和纯逻辑库；但诊断采集依赖 WinVerifyTrust / PowerShell，
+CLI 会明确返回 **3**，不会伪装成 `unknown`。Linux CI 只跑纯逻辑测试（`linux-smoke`）。
+
 ## 作为库使用
 
 ```python
@@ -392,7 +395,7 @@ certdiag/
 │   ├── report.py     # JSON / Markdown / 终端
 │   ├── ui.py         # 本地 Web 界面（http.server + 单页）
 │   └── cli.py        # 命令行
-├── tests/                # 307 个用例（含 Windows API 集成测试）
+├── tests/                # 315 个用例（含 Windows API 集成测试）
 ├── samples/          # 样本生成脚本（有效 / 篡改）
 ├── docs/             # 截图 + rules.json + 技术文章
 ├── verify.py         # 一键自检
@@ -415,10 +418,10 @@ certdiag/
 
 ```bash
 python -m unittest discover -s tests -v
-# Ran 307 tests ... OK
+# Ran 315 tests ... OK
 
 python tools/ui_selftest.py          # 界面 12 项 HTTP 自检
-python verify.py                     # 307 个测试 + 3 个真实场景
+python verify.py                     # 315 个测试 + 3 个真实场景
 ```
 
 测试固定的不变量：
@@ -667,7 +670,7 @@ python -m certdiag "C:\Program Files\XX" --only invalid --json bad.json
 python verify.py --report env.md
 ```
 
-生成的报告包含 Python 版本、PowerShell 路径与版本、`Get-AuthenticodeSignature` / `Get-FileHash` 是否可用、代理状态、可选依赖情况，以及 307 个测试的结果——**CI 抓到的三个环境差异 bug，这份报告能一次性暴露**。
+生成的报告包含 Python 版本、PowerShell 路径与版本、`Get-AuthenticodeSignature` / `Get-FileHash` 是否可用、代理状态、可选依赖情况，以及 315 个测试的结果——**CI 抓到的三个环境差异 bug，这份报告能一次性暴露**。
 
 ## 批量保护与置信度门禁
 

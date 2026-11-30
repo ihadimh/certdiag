@@ -446,6 +446,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--no-browser", action="store_true", help="启动界面时不自动打开浏览器")
     args = ap.parse_args(argv)
 
+    if sys.platform != "win32":
+        print("certdiag 仅支持 Windows：采集依赖 WinVerifyTrust / PowerShell。", file=sys.stderr)
+        return EXIT_ERROR
+
     try:
         args.revoke = revoke_policy.normalize(args.revoke)
         revoke_policy.check_conflicts(args.revoke, args.offline)
@@ -516,6 +520,11 @@ def main(argv: list[str] | None = None) -> int:
             v = rep["diagnosis"]["verdict"]
             mark = {"valid": "✅", "invalid": "❌", "unknown": "⚠️"}.get(v, "·")
             print(f"  {mark} {rep['file']['path']}  [{rep['diagnosis']['category']}]")
+
+    if failed and not shown:
+        print(f"\n {len(failed)} 个文件诊断失败（工具自身出错，不是文件的问题）", file=sys.stderr)
+        print("没有可写入的报告；未生成 JSON/Markdown/SARIF。", file=sys.stderr)
+        return EXIT_ERROR
 
     if args.json:
         # 结构固定成对象：单文件和多文件都返回 {"schema_version", "reports": [...]}。

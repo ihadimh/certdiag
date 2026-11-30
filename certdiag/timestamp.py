@@ -27,6 +27,7 @@ import subprocess
 MAX_PARSE_BYTES = 512 * 1024 * 1024  # 512 MB
 from pathlib import Path
 
+from .errors import DependencyError
 from .psworker import hidden_kwargs, new_script_path, script_dir
 
 from .ps_text import TS_SCRIPT as PS_SCRIPT  # 唯一来源：ps_text.py
@@ -146,7 +147,7 @@ def _powershell() -> str:
         p = which(name)
         if p:
             return p
-    raise RuntimeError("未找到 PowerShell")
+    raise DependencyError("未找到 PowerShell")
 
 
 def verify(path: str | os.PathLike, timeout: float = 30.0) -> TimestampResult:
@@ -170,7 +171,7 @@ def verify(path: str | os.PathLike, timeout: float = 30.0) -> TimestampResult:
 
     try:
         ps = _powershell()
-    except RuntimeError as e:
+    except (RuntimeError, DependencyError) as e:
         result["error"] = str(e)
         return result
 

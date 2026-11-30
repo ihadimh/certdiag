@@ -5,6 +5,8 @@ from __future__ import annotations
 import http.client
 import json
 import os
+import sys
+import tempfile
 import threading
 import unittest
 from http.server import ThreadingHTTPServer
@@ -55,11 +57,12 @@ class TestUiHttp(unittest.TestCase):
         self.assertEqual(st, 403)
 
     def test_scan_errors(self):
-        for payload, needle in (({}, "path"), ({"path": "Z:/nope"}, "不存在"),
-                                ({"path": os.path.dirname(CMD)}, "目录")):
-            st, data = self.req("POST", "/api/scan", json.dumps(payload).encode())
-            self.assertEqual(st, 200)
-            self.assertIn(needle, json.loads(data).get("error", ""))
+        with tempfile.TemporaryDirectory() as d:
+            for payload, needle in (({}, "path"), ({"path": "Z:/nope"}, "不存在"),
+                                    ({"path": d}, "目录")):
+                st, data = self.req("POST", "/api/scan", json.dumps(payload).encode())
+                self.assertEqual(st, 200)
+                self.assertIn(needle, json.loads(data).get("error", ""))
 
     @unittest.skipUnless(os.path.exists(CMD), "需要 Windows 系统文件")
     def test_scan_valid(self):
@@ -81,6 +84,7 @@ class TestUiHttp(unittest.TestCase):
         self.assertEqual(st, 400)
         self.assertIn("结构不完整", json.loads(data)["error"])
 
+    @unittest.skipUnless(sys.platform.startswith("win"), "上传后的诊断依赖 PowerShell")
     def test_upload(self):
         st, data = self.req("POST", "/api/upload?offline=1&no_probe=1",
                             b"MZ" + b"\0" * 64, {"X-Filename": "up.exe"})

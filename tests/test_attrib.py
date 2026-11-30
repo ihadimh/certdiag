@@ -391,3 +391,20 @@ class TestChainPrecedence(unittest.TestCase):
         d = diagnose(DiagInput(status="Valid", hresult=0, chain_flags=["PartialChain"]))
         self.assertNotEqual(d.category, "partial_chain")
         self.assertEqual(d.verdict, "valid")
+
+
+
+class TestBareRevocationHresult(unittest.TestCase):
+    """裸 HRESULT（没有链 flag）也要归到吊销，而不是 unexplained/low。"""
+
+    def test_not_trusted_with_offline_hresult(self):
+        d = diagnose(DiagInput(status="NotTrusted", hresult=0x80092013, chain_flags=[]))
+        self.assertEqual(d.category, "revocation_unreachable")
+        self.assertEqual(d.verdict, "unknown")
+        self.assertEqual(d.confidence, "medium")
+        self.assertIn("吊销", d.cause)
+
+    def test_valid_conflict_with_offline_hresult(self):
+        d = diagnose(DiagInput(status="Valid", hresult=0x80092013, chain_flags=[]))
+        self.assertEqual(d.category, "revocation_unreachable")
+        self.assertEqual(d.verdict, "unknown")

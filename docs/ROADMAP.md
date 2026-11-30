@@ -28,7 +28,7 @@
 - GitHub Action（真实 Windows runner 自测通过）
 - Sigstore 签名（release 附带 `.sigstore.json`）
 - 文档：`CONFIDENCE.md`、`ERRORS.md` + 10 个错误分页
-- 307 个测试，行覆盖 90.7%
+- 315 个测试，行覆盖 90.7%
 - M1：`pip install .` / `certdiag --version` / `from certdiag import attribute` / wheel
   在 windows-latest 全部通过（wheel：`certdiag-2.4.2-py3-none-any.whl`）
 

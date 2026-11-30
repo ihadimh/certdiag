@@ -11,6 +11,10 @@
 """
 from __future__ import annotations
 
+import sys
+
+from .errors import UnsupportedPlatformError
+
 import json
 import os
 import subprocess
@@ -178,6 +182,8 @@ def _collect_subprocess(path: str, timeout: int = 60, revoke: str = "NoCheck",
 
 def collect(path: str | os.PathLike, timeout: float = 60,
             revoke: str = "NoCheck", offline: bool = False) -> dict:
+    if sys.platform != "win32":
+        raise UnsupportedPlatformError("certdiag 的采集层仅支持 Windows")
     """采集单个文件；自动选择常驻 worker 或一次性 subprocess。"""
     global _worker, _use_worker
     p = str(Path(path))

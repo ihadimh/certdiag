@@ -31,6 +31,7 @@ class TestPsworker(unittest.TestCase):
             dirs = W._candidate_dirs()
         self.assertEqual(dirs[0], Path(r"C:\tmp\cd"))
 
+    @unittest.skipUnless(sys.platform.startswith("win"), "Z:/ 路径语义仅 Windows")
     def test_worker_dir_fallback(self):
         with mock.patch.object(W, "_candidate_dirs", return_value=[Path("Z:/nope")]):
             d = W._worker_dir()

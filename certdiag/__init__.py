@@ -13,7 +13,10 @@ r"""certdiag — Windows 代码签名与证书链诊断工具（只读）。
 """
 from __future__ import annotations
 
+import sys
 from pathlib import Path
+
+from .errors import UnsupportedPlatformError
 
 __version__ = "2.4.2"
 
@@ -40,6 +43,9 @@ def attribute(path, *, offline: bool = False, no_probe: bool = False,
 
     返回的 dict 里至少包含 ``file`` / ``signature`` / ``diagnosis`` 三个键。
     """
+    if sys.platform != "win32":
+        raise UnsupportedPlatformError("certdiag 的采集层仅支持 Windows")
+
     from .cli import diagnose_one
 
     return diagnose_one(

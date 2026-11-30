@@ -214,6 +214,7 @@ class TestCatalogBranches(unittest.TestCase):
                 CAT._hash_file(object(), object(), None)
 
 
+@unittest.skipUnless(sys.platform.startswith("win"), "PowerShell 时间戳分支仅 Windows")
 class TestTimestampBranches(unittest.TestCase):
     def setUp(self):
         import certdiag.collect as C
@@ -234,8 +235,9 @@ class TestTimestampBranches(unittest.TestCase):
             self.assertTrue(TS._powershell().endswith("pwsh.exe"))
 
     def test_no_powershell(self):
+        from certdiag.errors import DependencyError
         with mock.patch("shutil.which", return_value=None):
-            with self.assertRaises(RuntimeError):
+            with self.assertRaises(DependencyError):
                 TS._powershell()
 
     def test_verify_without_powershell(self):

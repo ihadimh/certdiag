@@ -17,9 +17,23 @@
 from __future__ import annotations
 
 import ctypes
+import sys
 from ctypes import wintypes
 
-_wintrust = ctypes.WinDLL("wintrust", use_last_error=True)
+from .errors import UnsupportedPlatformError
+
+_wintrust = None
+
+
+def _load():
+    global _wintrust
+    if _wintrust is not None:
+        return
+    if sys.platform != "win32":
+        raise UnsupportedPlatformError("WinVerifyTrust 仅支持 Windows")
+    _wintrust = ctypes.WinDLL("wintrust", use_last_error=True)
+    _wintrust.WinVerifyTrust.argtypes = [wintypes.HWND, ctypes.POINTER(GUID), ctypes.c_void_p]
+    _wintrust.WinVerifyTrust.restype = wintypes.LONG
 
 WTD_UI_NONE = 2
 WTD_REVOKE_NONE = 0
@@ -67,8 +81,10 @@ class WINTRUST_DATA(ctypes.Structure):
                 ("pSignatureSettings", ctypes.c_void_p)]
 
 
-_wintrust.WinVerifyTrust.argtypes = [wintypes.HWND, ctypes.POINTER(GUID), ctypes.c_void_p]
-_wintrust.WinVerifyTrust.restype = wintypes.LONG
+# Windows 上保持原来的导入即加载；非 Windows 只延迟到调用时报类型化错误
+if sys.platform == "win32":
+    _load()
+
 
 # HRESULT → (短名, 中文说明)
 CODES: dict[int, tuple[str, str]] = {
@@ -102,6 +118,7 @@ class VerifyResult(dict):
 
 def verify(path: str, offline: bool = False, revoke: str = "off") -> VerifyResult:
     """返回 {hresult, hex, name, desc, error?}；调用失败时 error 有原因。"""
+    _load()
     result = VerifyResult(hresult=None, hex=None, name=None, desc=None, error=None)
     info = WINTRUST_FILE_INFO()
     info.cbStruct = ctypes.sizeof(WINTRUST_FILE_INFO)

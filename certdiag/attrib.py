@@ -261,6 +261,15 @@ def diagnose(inp: DiagInput) -> Diagnosis:
                 advice=["用 signtool verify /pa /v 复核同一文件",
                         "不要仅凭这个码判定文件被篡改"],
                 evidence=evidence)
+        if hr in (0x80092013, 0x800B010E):
+            return Diagnosis(
+                category="revocation_unreachable", verdict=VERDICT_UNKNOWN,
+                cause=f"系统状态是 Valid，但 WinVerifyTrust 报吊销检查离线/失败（0x{hr:08X}）；证书本身未必有问题",
+                confidence="medium",
+                advice=["换一个能出网的网络环境重试，或配置系统代理",
+                        "用 --revoke=auto 让工具先探路再查",
+                        "不要仅凭这个码判定证书被吊销"],
+                evidence=evidence + [f"WinVerifyTrust：0x{hr:08X} {hname}"])
         return Diagnosis(
             category="unexplained_hresult", verdict=VERDICT_UNKNOWN,
             cause=f"系统状态是 Valid，但 WinVerifyTrust 返回 0x{hr:08X}（{hname}：{hdesc}），本工具无法解释这组矛盾",
@@ -409,6 +418,18 @@ def diagnose(inp: DiagInput) -> Diagnosis:
             advice=["检查证书中的 CDP/AIA 地址是否可从本机访问",
                     "确认系统时间正确——时间偏差会导致吊销查询失败"],
             evidence=evidence)
+
+    # 3.5) 只有裸 HRESULT、没有链 flag：同样属于吊销检查失败，不要落到 unexplained
+    if inp.hresult in (0x80092013, 0x800B010E):
+        return Diagnosis(
+            category="revocation_unreachable", verdict=VERDICT_UNKNOWN,
+            cause=f"WinVerifyTrust 报吊销检查离线/失败（0x{inp.hresult:08X}）；证书本身未必有问题",
+            confidence="medium",
+            advice=["换一个能出网的网络环境重试，或配置系统代理",
+                    "用 --revoke=auto 让工具先探路再查",
+                    "不要仅凭这个码判定证书被吊销"],
+            evidence=evidence + [f"WinVerifyTrust：0x{inp.hresult:08X}"])
+
 
     # 系统的权威结论：Status=Valid 且 WinVerifyTrust=S_OK（或目录签名的 NOSIGNATURE）
     # 我们自己的链构建可能因为没下载 AIA 而失败，这不能反推文件无效。

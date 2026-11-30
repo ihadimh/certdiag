@@ -42,7 +42,7 @@
 | 验证 TSA 吊销 | 链构建用 NoCheck，不查 TSA 证书是否被吊销 | `signtool verify /pa /t` |
 | 修复、隔离、删除 | 只读设计 | 手动处置 |
 | 网络取证 | 只判断 CRL/OCSP 地址可达性 | 抓包、代理日志 |
-| 跨平台 | 全是 Windows API 与 PowerShell | — |
+| 在非 Windows 上诊断 | 采集层依赖 WinVerifyTrust / PowerShell；仅可导入与 `--version`，诊断返回 3 | Windows 机器 / VM |
 | 覆盖所有文件类型 | 只对 PE 做深判；脚本/msi 只看粗状态 | 对应平台的专用工具 |
 
 ## 三、什么时候准确
