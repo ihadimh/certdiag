@@ -4,6 +4,10 @@
 
 <h1 align="center">certdiag</h1>
 
+<p align="center">
+  <b>简体中文</b> · <a href="README.en.md">English overview</a>
+</p>
+
 <p align="center">Windows 代码签名与证书链诊断工具 · 只读 · 零依赖</p>
 
 <p align="center">
@@ -26,6 +30,29 @@
 📌 [能做什么、不能做什么](docs/CAPABILITIES.md) · [维护与验证](docs/MAINTAINING.md) · [设计决策](docs/DECISIONS.md) · [已知问题](docs/KNOWN_ISSUES.md) · [真实路径审计](docs/REAL-PATH-REPORT.md) · [虚拟机验收](docs/vm-test-report.md) · [贡献指南](CONTRIBUTING.md) · [代码审计](docs/AUDIT.md) · [置信度与边界](docs/CONFIDENCE.md) · [常见错误](docs/ERRORS.md) · [GitHub Action](docs/GITHUB_ACTION.md) · [发布签名与校验](docs/RELEASE_SIGNING.md) · [路线图](docs/ROADMAP.md) · [基准语料](docs/BENCHMARK.md) · [发布清单](docs/MANIFEST.md)
 
 📖 想看"为什么签名会误判"的完整故事：[Windows 提示"签名无效"，可能根本不是签名的问题](docs/article-signature-misdiagnosis.md)
+
+## 30 秒概览
+
+**一句话**：Windows 说“签名无效”时，告诉你到底是文件被改、根证书没装、证书过期、时间戳问题，还是只是吊销地址连不上。
+
+| 你想做什么 | certdiag 给你什么 |
+|---|---|
+| 查一个 exe/dll 为什么签名报错 | `valid / invalid / unknown` + 一句话根因 + 建议 + 证据链 |
+| 扫一个目录 | 批量归因、汇总、`--json` / `--sarif` |
+| 确认一批文件是不是这次发布 | `verify-manifest`：minisign 清单签名 + 每文件 SHA256 + 现有归因 |
+| 做 CI 门禁 | 退出码 0/1/2/3；`--fail-on`、`--strict`、`--min-confidence` |
+
+**它不做什么**：不证明软件安全/无漏洞；不修改信任库；不绕过签名校验；非 Windows 不能做 Authenticode 诊断
+（但 `verify-manifest --hash-only` 可在 Linux 上验清单哈希）。
+
+**先看结论**：`valid` = 签名这一项没发现问题，不等于“软件安全”；`unknown` = 没查到，不等于“文件坏了”；
+`invalid` = 在当前机器/时间/信任库下签名不成立，也不直接等于“恶意”。
+
+**快速开始**：下载 [便携版](https://github.com/ihadimh/certdiag/releases/latest) 双击即用；或 `python -m certdiag <文件> --ui`；
+CI 用 `certdiag <目录> --fail-on invalid --json report.json`。
+
+**边界与细节**：[能力边界](docs/CAPABILITIES.md) · [置信度](docs/CONFIDENCE.md) · [已知问题](docs/KNOWN_ISSUES.md) · [发布清单](docs/MANIFEST.md) · [常见错误](docs/ERRORS.md)
+
 
 ```bash
 git clone https://github.com/ihadimh/certdiag.git
