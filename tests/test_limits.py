@@ -65,14 +65,18 @@ class TestCliLimits(unittest.TestCase):
         self.assertIn("跳过", err)
 
     def test_min_confidence_high_on_medium(self):
-        sample = Path(__file__).resolve().parent.parent / "samples" / "signed_ok.exe"
-        if not sample.exists():
-            self.skipTest("需要 samples/signed_ok.exe")
-        code, out, err = self._run([str(sample), "--offline", "-q",
-                                    "--min-confidence", "high"])
-        self.assertEqual(code, 2, err)
-        self.assertIn("置信度不足", err)
+        # not_pe_file 是稳定的 medium，不依赖样本/系统签名状态
+        d = Path(tempfile.mkdtemp())
+        try:
+            f = d / "not_pe.exe"
+            f.write_bytes(b"MZ" + b"\0" * 0x100)
+            code, _, err = self._run([str(f), "--offline", "-q",
+                                      "--min-confidence", "high"])
+            self.assertEqual(code, 2, err)
+            self.assertIn("置信度不足", err)
 
-        code, _, _ = self._run([str(sample), "--offline", "-q",
-                                "--min-confidence", "medium"])
-        self.assertEqual(code, 0)
+            code, _, _ = self._run([str(f), "--offline", "-q",
+                                    "--min-confidence", "medium"])
+            self.assertEqual(code, 0)
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
