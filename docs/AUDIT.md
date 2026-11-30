@@ -62,7 +62,7 @@ python -m certdiag C:\Windows\System32\cmd.exe --json C:\Windows\System32\x.json
 补了 CLI 入口、控制台渲染、本地探测的测试后：
 
 ```
-总行覆盖：2668/2937 = 90.8%（301 个用例）
+总行覆盖：2670/2937 = 90.9%（301 个用例）
 ```
 
 仍未覆盖的主要是：超时/代理分支、需要真实吊销样本的分支、UI 的 serve 生命周期。
