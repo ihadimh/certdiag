@@ -45,5 +45,6 @@
 | 只想拦"确定无效" | `--fail-on invalid` | 默认；`unknown` 不会让流水线变红 |
 | 要拦"无法判定" | `--fail-on unknown --strict` | 证据不足会降级为 `unknown` |
 | 发布门禁最终裁决 | **不要只用本工具** | 时间戳链、TSA 用途、完整目录语义仍需 `signtool verify /pa /t` |
+| 置信度必须 high | `--min-confidence high` | medium/low 也会让退出码变 2（不改结论） |
 
 **一条硬规则**：`medium` 和 `unknown` 只能触发"人工复核"或"告警"，不能触发"自动放行"。

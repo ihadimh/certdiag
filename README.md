@@ -400,7 +400,7 @@ certdiag/
 │   ├── report.py     # JSON / Markdown / 终端
 │   ├── ui.py         # 本地 Web 界面（http.server + 单页）
 │   └── cli.py        # 命令行
-├── tests/                # 287 个用例（含 Windows API 集成测试）
+├── tests/                # 298 个用例（含 Windows API 集成测试）
 ├── samples/          # 样本生成脚本（有效 / 篡改）
 ├── docs/             # 截图 + rules.json + 技术文章
 ├── verify.py         # 一键自检
@@ -423,10 +423,10 @@ certdiag/
 
 ```bash
 python -m unittest discover -s tests -v
-# Ran 287 tests ... OK
+# Ran 298 tests ... OK
 
 python tools/ui_selftest.py          # 界面 12 项 HTTP 自检
-python verify.py                     # 287 个测试 + 3 个真实场景
+python verify.py                     # 298 个测试 + 3 个真实场景
 ```
 
 测试固定的不变量：
@@ -645,7 +645,8 @@ WDAC 的 XML 解析，超出"零依赖只读诊断"的范围。
 | `2` | 没有无效，但存在无法判定（仅在 `--fail-on unknown` 时） |
 | `3` | 跑不起来：路径不存在 / 没有可处理文件 / 采集失败 |
 
-默认 `--fail-on invalid`：**"查不到吊销状态"不会让流水线变红**，只有真正确认无效才失败。这是 `unknown ≠ invalid` 在工程上的体现。
+默认 `--fail-on invalid`：**"查不到吊销状态"不会让流水线变红**，只有真正确认无效才失败。
+`--min-confidence high` 会在置信度不足时返回 2（即使 verdict 是 valid），用于拦截 medium 结论。这是 `unknown ≠ invalid` 在工程上的体现。
 
 ```bash
 # 软件分发前的闸门：有任何一个无效就失败
@@ -674,7 +675,21 @@ python -m certdiag "C:\Program Files\XX" --only invalid --json bad.json
 python verify.py --report env.md
 ```
 
-生成的报告包含 Python 版本、PowerShell 路径与版本、`Get-AuthenticodeSignature` / `Get-FileHash` 是否可用、代理状态、可选依赖情况，以及 287 个测试的结果——**CI 抓到的三个环境差异 bug，这份报告能一次性暴露**。
+生成的报告包含 Python 版本、PowerShell 路径与版本、`Get-AuthenticodeSignature` / `Get-FileHash` 是否可用、代理状态、可选依赖情况，以及 298 个测试的结果——**CI 抓到的三个环境差异 bug，这份报告能一次性暴露**。
+
+## 批量保护与置信度门禁
+
+批量扫描默认不设上限（为了不静默漏文件）。大目录/大文件建议显式加：
+
+| 参数 | 作用 |
+|---|---|
+| `--limit N` | 最多诊断 N 个文件 |
+| `--max-size MB` | 跳过大于 N MB 的文件 |
+| `--min-confidence high` | 置信度低于 high 视为失败（退出码 2） |
+
+`--min-confidence high` 是给 CI 用的：`valid_offline`、`expired_with_timestamp_signature_ok`
+这类 medium 结论不会静默通过。它和 `--strict` 不同：strict 改结论（降为 unknown），
+min-confidence 不改结论，只改退出码。
 
 ## 在 CI / GitHub Actions 中使用
 
@@ -683,7 +698,7 @@ python verify.py --report env.md
 ```yaml
 - uses: actions/checkout@v4
 
-- uses: ihadimh/certdiag@v2.4.0
+- uses: ihadimh/certdiag@v2.4.1
   with:
     paths: dist
     fail-on: invalid

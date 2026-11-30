@@ -211,6 +211,13 @@
       "action": "带 --json 报告和 verify.py --report 提 issue"
     },
     {
+      "id": "suspect_pe_structure",
+      "verdict": "unknown",
+      "title": "PE 结构不合理，签名结论不可靠",
+      "when": "节表虚拟地址 / SizeOfImage / 可选头魔数等字段自相矛盾",
+      "action": "先核对完整性与来源；用 dumpbin /headers 或 PE-bear 交叉检查；不要直接判篡改"
+    },
+    {
       "id": "collect_failed",
       "verdict": "unknown",
       "title": "文件读取失败，无法判断签名",

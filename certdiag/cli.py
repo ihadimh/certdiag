@@ -30,6 +30,45 @@ from .winverify import verify as wv_verify
 PE_EXT = {".exe", ".dll", ".sys", ".ocx", ".cpl", ".msi", ".ps1", ".cab"}
 
 
+_CONF_RANK = {"low": 0, "medium": 1, "high": 2}
+
+
+def _apply_limits(files: list[Path], limit: int = 0,
+                  max_size_mb: float = 0.0) -> tuple[list[Path], list[Path]]:
+    """批量保护：按数量截断、按大小跳过。返回 (保留, 跳过的)。"""
+    kept = list(files)
+    if limit and limit > 0 and len(kept) > limit:
+        print(f"[截断] 只诊断前 {limit} 个（共 {len(kept)} 个）", file=sys.stderr)
+        kept = kept[:limit]
+    skipped: list[Path] = []
+    if max_size_mb and max_size_mb > 0:
+        cap = max_size_mb * 1024 * 1024
+        remain = []
+        for f in kept:
+            try:
+                size = f.stat().st_size
+            except OSError:
+                remain.append(f)
+                continue
+            if size > cap:
+                skipped.append(f)
+            else:
+                remain.append(f)
+        kept = remain
+    return kept, skipped
+
+
+def count_below_confidence(reports: list[dict], minimum: str) -> int:
+    """置信度低于 minimum 的报告数（用于 --min-confidence 门禁）。"""
+    threshold = _CONF_RANK.get(minimum, 0)
+    n = 0
+    for rep in reports:
+        conf = (rep.get("diagnosis") or {}).get("confidence")
+        if _CONF_RANK.get(conf, 0) < threshold:
+            n += 1
+    return n
+
+
 def _expand(paths: list[str]) -> list[Path]:
     out: list[Path] = []
     for p in paths:
@@ -396,6 +435,12 @@ def main(argv: list[str] | None = None) -> int:
                     help="只输出指定结论的报告（默认 all）")
     ap.add_argument("--fail-on", choices=["invalid", "unknown", "none"], default="invalid",
                     help="什么情况算失败：invalid（默认）/ unknown（更严格）/ none")
+    ap.add_argument("--min-confidence", choices=["low", "medium", "high"], default="low",
+                    help="置信度低于该值时按失败处理（退出码 2）；默认 low 不启用")
+    ap.add_argument("--limit", type=int, default=0,
+                    help="最多诊断 N 个文件（0=不限）")
+    ap.add_argument("--max-size", type=float, default=0.0, metavar="MB",
+                    help="跳过大于 N MB 的文件（0=不限）")
     ap.add_argument("--ui", action="store_true", help="启动本地图形界面（浏览器打开）")
     ap.add_argument("--port", type=int, default=8765, help="界面端口（默认 8765）")
     ap.add_argument("--no-browser", action="store_true", help="启动界面时不自动打开浏览器")
@@ -426,6 +471,10 @@ def main(argv: list[str] | None = None) -> int:
         return EXIT_ERROR
 
     files = _expand(args.paths)
+    files, skipped_large = _apply_limits(files, args.limit, args.max_size)
+    if skipped_large:
+        print(f"[跳过] {len(skipped_large)} 个文件超过大小上限 {args.max_size:g} MB",
+              file=sys.stderr)
     if not files:
         print("没有可处理的文件。", file=sys.stderr)
         return EXIT_ERROR
@@ -512,6 +561,13 @@ def main(argv: list[str] | None = None) -> int:
               "默认配置下「无法判定」不会让退出码变 1。", file=sys.stderr)
 
     code = exit_code(reports, args.fail_on)
+    if args.min_confidence != "low":
+        weak = count_below_confidence(reports, args.min_confidence)
+        if weak:
+            print(f"\n --min-confidence {args.min_confidence}：{weak} 个文件置信度不足"
+                  f"（medium/low 不能直接当 high 用）", file=sys.stderr)
+            if code == EXIT_OK:
+                code = EXIT_UNKNOWN
     if args.require_signature and without_signature(reports):
         print("\n --require-signature：存在没有可验证签名的文件，按失败处理", file=sys.stderr)
         code = EXIT_INVALID

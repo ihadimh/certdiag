@@ -150,6 +150,9 @@ def diagnose(inp: DiagInput) -> Diagnosis:
     #     Get-AuthenticodeSignature 对损坏/截断的 exe 只会给 UnknownError 或 NotSigned，
     #     直接按状态归因会把"文件坏了"说成"这个类型没有签名概念"。
     pe_info = inp.pe or {}
+    anomalies = pe_info.get("anomalies") or []
+    if anomalies:
+        evidence.extend(f"PE 结构异常：{a}" for a in anomalies[:3])
     if pe_info and st != "Valid":
         if not pe_info.get("is_pe"):
             return Diagnosis(
@@ -167,6 +170,15 @@ def diagnose(inp: DiagInput) -> Diagnosis:
                 advice=["重新下载或从原始介质复制该文件",
                         "哈希对不上原始发布值时，优先怀疑传输/存储损坏"],
                 evidence=evidence + [f"PE 检测：{pe_info.get('reason') or '结构异常'}"])
+        if anomalies:
+            return Diagnosis(
+                category="suspect_pe_structure", verdict=VERDICT_UNKNOWN,
+                cause="PE 结构存在不合理字段（加载器可能拒绝解析），签名结论不可靠",
+                confidence="medium",
+                advice=["先核对文件完整性与来源；用官方渠道重新获取",
+                        "用 dumpbin /headers 或 PE-bear 交叉检查节表",
+                        "不要仅凭签名错误判断文件被篡改"],
+                evidence=evidence)
 
     # -1) 已吊销：强否定证据，必须先于有效期/时间戳等一切分支
     #     理由：证书被吊销后，"签名时刻有效"不再成立，不能被时间戳分支判成 valid
