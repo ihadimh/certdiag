@@ -18,10 +18,11 @@
 """
 from __future__ import annotations
 
+import base64
+import hashlib
 import json
 import os
 import subprocess
-import tempfile
 
 MAX_PARSE_BYTES = 512 * 1024 * 1024  # 512 MB
 from pathlib import Path
@@ -45,6 +46,91 @@ class TimestampResult(dict):
         if self.get("has_token"):
             return "存在时间戳令牌，但令牌签名校验未通过"
         return "没有时间戳"
+
+
+_HASH_BY_OID = {
+    "1.3.14.3.2.26": "sha1",
+    "2.16.840.1.101.3.4.2.1": "sha256",
+    "2.16.840.1.101.3.4.2.2": "sha384",
+    "2.16.840.1.101.3.4.2.3": "sha512",
+}
+
+
+def _der_tlv(b: bytes, p: int) -> tuple[int, bytes, int]:
+    tag = b[p]; p += 1
+    length = b[p]; p += 1
+    if length & 0x80:
+        n = length & 0x7F
+        length = int.from_bytes(b[p:p + n], "big")
+        p += n
+    return tag, b[p:p + length], p + length
+
+
+def _der_oid(b: bytes) -> str:
+    if not b:
+        return ""
+    values = [b[0] // 40, b[0] % 40]
+    cur = 0
+    for x in b[1:]:
+        cur = (cur << 7) | (x & 0x7F)
+        if not x & 0x80:
+            values.append(cur)
+            cur = 0
+    return ".".join(str(v) for v in values)
+
+
+def _parse_tstinfo(content: bytes) -> dict:
+    """从 RFC3161 TSTInfo 里取 messageImprint 与 genTime（只解析需要的字段）。"""
+    tag, seq, _ = _der_tlv(content, 0)
+    if tag != 0x30:
+        raise ValueError("TSTInfo 不是 SEQUENCE")
+    p = 0
+    _, _, p = _der_tlv(seq, p)          # version
+    _, _, p = _der_tlv(seq, p)          # policy
+    tag, imprint, p = _der_tlv(seq, p)
+    if tag != 0x30:
+        raise ValueError("messageImprint 结构异常")
+    q = 0
+    _, alg, q = _der_tlv(imprint, q)
+    _, alg_oid, _ = _der_tlv(alg, 0)
+    tag, digest, q = _der_tlv(imprint, q)
+    if tag != 0x04:
+        raise ValueError("messageImprint 缺少摘要")
+    _, _, p = _der_tlv(seq, p)          # serialNumber
+    tag, gt, p = _der_tlv(seq, p)
+    gen_time = gt.decode("ascii", "replace") if tag == 0x18 else None
+    return {"alg": _der_oid(alg_oid), "digest": digest, "gen_time": gen_time}
+
+
+def _enrich(result: dict) -> dict:
+    """用文件签名值验证令牌的 messageImprint；PS 已给出 TSA 的 EKU/链。"""
+    sig_b64 = result.get("file_signature_b64")
+    content_b64 = result.get("token_content_b64")
+    if not sig_b64 or not content_b64:
+        return result
+    try:
+        sig = base64.b64decode(sig_b64)
+        content = base64.b64decode(content_b64)
+        info = _parse_tstinfo(content)
+        if info.get("gen_time"):
+            result["ts_gen_time"] = info["gen_time"]
+        algo = _HASH_BY_OID.get(info["alg"])
+        if not algo:
+            result["imprint_ok"] = None
+            result["imprint_error"] = f"不支持的时间戳哈希算法：{info['alg']}"
+            return result
+        result["imprint_alg"] = algo
+        ok = hashlib.new(algo, sig).digest() == info["digest"]
+        result["imprint_ok"] = ok
+        if not ok:
+            result["imprint_error"] = "messageImprint 与文件签名值不匹配"
+    except Exception as e:  # noqa: BLE001
+        result["imprint_ok"] = None
+        result["imprint_error"] = f"TSTInfo 解析失败：{type(e).__name__}: {e}"
+    eku = result.get("tsa_eku")
+    if isinstance(eku, str):
+        result["tsa_eku"] = [eku]
+    return result
 
 
 def _powershell() -> str:
@@ -78,7 +164,7 @@ def verify(path: str | os.PathLike, timeout: float = 30.0) -> TimestampResult:
         data = timestamp_via_worker(p, timeout=timeout)
         if isinstance(data, dict):
             result.update({k: v for k, v in data.items() if k != "path"})
-            return result
+            return _enrich(result)
     except Exception:  # noqa: BLE001
         pass  # 没有 worker 或失败 → 走下面的 一次性脚本
 
@@ -99,10 +185,10 @@ def verify(path: str | os.PathLike, timeout: float = 30.0) -> TimestampResult:
                            f"跳过时间戳解析（上限 {MAX_PARSE_BYTES // 1024 // 1024} MB）")
         return result
 
-    fd, script = tempfile.mkstemp(prefix="certdiag_ts_", suffix=".ps1")
+    script = new_script_path(script_dir())
     try:
         # 必须带 BOM：PowerShell 5.1 会把无 BOM 的 UTF-8 当 ANSI，中文注释会截断语法
-        with os.fdopen(fd, "w", encoding="utf-8-sig") as fh:
+        with open(script, "w", encoding="utf-8-sig") as fh:
             fh.write(PS_SCRIPT)
         proc = subprocess.run(
             [ps, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
@@ -122,4 +208,4 @@ def verify(path: str | os.PathLike, timeout: float = 30.0) -> TimestampResult:
             os.unlink(script)
         except OSError:
             pass
-    return result
+    return _enrich(result)

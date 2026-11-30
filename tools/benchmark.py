@@ -38,7 +38,7 @@ SAMPLES = ROOT / "samples"
 
 
 def build_pe(*, magic: int = 0x10B, size_of_image: int = 0x2000,
-             section_va: int = 0x1000, nsec: int = 1) -> bytes:
+             section_va: int = 0x1000, nsec: int = 1, vsize: int = 0x100) -> bytes:
     """构造最小 PE；参数不对时用于制造结构异常。"""
     data = bytearray(0x400)
     data[0:2] = b"MZ"
@@ -59,7 +59,7 @@ def build_pe(*, magic: int = 0x10B, size_of_image: int = 0x2000,
     if nsec:
         sec = opt + 0xE0
         data[sec:sec + 8] = b".text\0\0\0"
-        struct.pack_into("<I", data, sec + 8, 0x100)
+        struct.pack_into("<I", data, sec + 8, vsize)
         struct.pack_into("<I", data, sec + 12, section_va)
         struct.pack_into("<I", data, sec + 16, 0x200)
         struct.pack_into("<I", data, sec + 20, 0x200)
@@ -73,51 +73,72 @@ def _write(path: Path, data: bytes) -> Path:
     return path
 
 
-def build_corpus(out: Path) -> list[tuple[str, Path, set[str], set[str] | None]]:
-    """返回 (name, path, 期望 verdict 集合, 期望 category 集合或 None)。"""
+def build_corpus(out: Path, per_class: int = 10) -> list[tuple[str, Path, set[str], set[str] | None]]:
+    """返回 (name, path, 期望 verdict 集合, 期望 category 集合或 None)。
+
+    每个类别生成 per_class 个样本。目录/签名/过期样本是同一文件的副本
+    （系统里可用的独立样本有限），其余类别是真正不同的构造。
+    """
     out.mkdir(parents=True, exist_ok=True)
     cases: list[tuple[str, Path, set[str], set[str] | None]] = []
 
     if CMD.exists():
         base = CMD.read_bytes()
-        # 目录签名：字节不变，哈希仍命中 .cat
-        for i in range(1, 4):
+        for i in range(1, per_class + 1):
             cases.append((f"catalog_{i}", _write(out / f"catalog_{i}.exe", base),
                           {"valid"}, {"catalog_only_trust"}))
-        # 无签名：追加字节，PE 仍可解析，但不再命中目录
-        for i in range(1, 4):
-            cases.append((f"unsigned_{i}",
-                          _write(out / f"unsigned_{i}.exe", base + bytes([i])),
+        for i in range(1, per_class + 1):
+            data = base + bytes([i % 251 + 1]) * (i + 1)
+            cases.append((f"unsigned_{i}", _write(out / f"unsigned_{i}.exe", data),
                           {"unknown"}, {"no_signature"}))
 
-    # 畸形 PE：字段自相矛盾
-    malformed = [
-        ("va_beyond", build_pe(section_va=0x3000)),
-        ("va_unaligned", build_pe(section_va=0x1001)),
-        ("size_image_zero", build_pe(size_of_image=0)),
-        ("va_beyond_small_image", build_pe(size_of_image=0x100, section_va=0x1000)),
-        ("unknown_magic", build_pe(magic=0x999)),
-        ("no_sections", build_pe(nsec=0)),
+    malformed_kwargs = [
+        {"section_va": 0x3000},
+        {"section_va": 0x1001},
+        {"size_of_image": 0},
+        {"size_of_image": 0x100},
+        {"magic": 0x999},
+        {"nsec": 0},
+        {"vsize": 0x20000},
+        {"size_of_image": 0x1000, "section_va": 0x2000},
+        {"size_of_image": 0x800, "section_va": 0x1000},
+        {"size_of_image": 0x800, "section_va": 0x800, "vsize": 0x1000},
     ]
-    for i, (name, data) in enumerate(malformed, 1):
-        p = _write(out / f"malformed_{i}_{name}.exe", data)
-        cases.append((f"malformed_{name}", p, {"unknown"}, {"suspect_pe_structure"}))
+    for i in range(per_class):
+        kw = dict(malformed_kwargs[i % len(malformed_kwargs)])
+        if i >= len(malformed_kwargs):
+            kw["magic"] = 0x200 + i       # 追加变体，保证字节不同
+        data = build_pe(**kw)
+        p = _write(out / f"malformed_{i + 1}.exe", data)
+        cases.append((f"malformed_{i + 1}", p, {"unknown"}, {"suspect_pe_structure"}))
 
-    for i in range(1, 4):
-        cases.append((f"not_pe_{i}", _write(out / f"not_pe_{i}.exe", b"MZ" + b"\0" * 0x100),
+    for i in range(1, per_class + 1):
+        junk = bytes([(i * 7) % 251]) * (0x40 + i)
+        cases.append((f"not_pe_{i}", _write(out / f"not_pe_{i}.exe", b"MZ" + junk),
                       {"unknown"}, {"not_pe_file"}))
-        cases.append((f"truncated_{i}",
-                      _write(out / f"truncated_{i}.exe", build_pe()[:0x140]),
+    base_pe = build_pe()
+    for i in range(1, per_class + 1):
+        cut = 0x120 + (i - 1) * 8
+        cases.append((f"truncated_{i}", _write(out / f"truncated_{i}.exe", base_pe[:cut]),
                       {"unknown"}, {"corrupt_pe"}))
 
     signed = SAMPLES / "signed_ok.exe"
     tampered = SAMPLES / "tampered.exe"
     if signed.exists():
-        cases.append(("signed_ok", signed, {"valid"}, None))
+        data = signed.read_bytes()
+        for i in range(1, per_class + 1):
+            cases.append((f"signed_{i}", _write(out / f"signed_{i}.exe", data),
+                          {"valid"}, None))
     if tampered.exists():
-        cases.append(("tampered", tampered, {"invalid"}, None))
+        data = tampered.read_bytes()
+        for i in range(1, per_class + 1):
+            cases.append((f"tampered_{i}", _write(out / f"tampered_{i}.exe", data),
+                          {"invalid"}, None))
     if AUDIODG.exists():
-        cases.append(("expired_with_timestamp", AUDIODG, {"valid"}, None))
+        data = AUDIODG.read_bytes()
+        for i in range(1, per_class + 1):
+            cases.append((f"expired_ts_{i}", _write(out / f"expired_ts_{i}.exe", data),
+                          {"valid"}, None))
 
     return cases
 
@@ -184,6 +205,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out", default=str(ROOT / "dist" / "benchmark-corpus"),
                     help="语料输出目录")
     ap.add_argument("--json", help="把结构化结果写到 JSON")
+    ap.add_argument("--per-class", type=int, default=10, help="每个类别生成几个样本（默认 10）")
     ap.add_argument("--keep", action="store_true", help="保留语料目录")
     ap.add_argument("--fail", action="store_true", help="有判错时退出码 1")
     args = ap.parse_args(argv)
@@ -191,7 +213,7 @@ def main(argv: list[str] | None = None) -> int:
     out = Path(args.out)
     if out.exists():
         shutil.rmtree(out)
-    cases = build_corpus(out)
+    cases = build_corpus(out, args.per_class)
     if not cases:
         print("没有可用语料（缺少系统文件/样本）", file=sys.stderr)
         return 2

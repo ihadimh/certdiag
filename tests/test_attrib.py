@@ -215,7 +215,7 @@ class TestTimestampChain(unittest.TestCase):
         self.assertEqual(d.verdict, "valid")
         # 只验了令牌签名，没验 TSA 信任链 —— 不能给 high
         self.assertEqual(d.confidence, "medium")
-        self.assertIn("未校验", d.cause)
+        self.assertIn("未完全验证", d.cause)
 
     def test_broken_timestamp_is_unknown_not_invalid(self):
         d = diagnose(DiagInput(

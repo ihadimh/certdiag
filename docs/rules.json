@@ -211,6 +211,13 @@
       "action": "带 --json 报告和 verify.py --report 提 issue"
     },
     {
+      "id": "timestamp_binding_mismatch",
+      "verdict": "unknown",
+      "title": "时间戳令牌与文件签名不匹配",
+      "when": "时间戳令牌的 messageImprint 与文件签名值不一致（令牌可能被替换/损坏）",
+      "action": "不要依赖该时间戳；用 signtool verify /pa /t 复核，并从官方渠道重新获取文件"
+    },
+    {
       "id": "suspect_pe_structure",
       "verdict": "unknown",
       "title": "PE 结构不合理，签名结论不可靠",

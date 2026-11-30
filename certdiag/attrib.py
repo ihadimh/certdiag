@@ -442,18 +442,54 @@ def diagnose(inp: DiagInput) -> Diagnosis:
         if ts.get("token_ok"):
             tsa = (ts.get("tsa_subject") or "").split(",")[0].replace("CN=", "")
             tsa_to = (ts.get("tsa_not_after") or "")[:10]
+            imprint = ts.get("imprint_ok")
+            tsa_ok = (ts.get("tsa_chain_ok") is True and ts.get("tsa_eku_ok") is True)
+
+            if imprint is False:
+                return Diagnosis(
+                    category="timestamp_binding_mismatch",
+                    verdict=VERDICT_UNKNOWN,
+                    confidence="low",
+                    cause="时间戳令牌与文件签名不匹配（messageImprint 不符），令牌可能被替换或损坏",
+                    advice=["不要依赖这个时间戳；用 signtool verify /pa /t 复核",
+                            "重新从官方渠道获取文件，确认是否在传输中被替换"],
+                    evidence=evidence + [
+                        f"时间戳令牌：签名有效，但 messageImprint 不匹配"
+                        f"（{ts.get('imprint_alg') or '未知算法'}）",
+                        f"TSA：{ts.get('tsa_subject') or '未知'}",
+                    ])
+
+            full = (imprint is True and tsa_ok)
+            evidence_ts = [
+                f"时间戳令牌：验证通过（{ts.get('token_oid') or 'RFC3161'}）",
+                f"TSA：{ts.get('tsa_subject') or '未知'}",
+            ]
+            if imprint is True:
+                evidence_ts.append(f"时间戳绑定：通过（{ts.get('imprint_alg') or '哈希'}）")
+            else:
+                evidence_ts.append("时间戳绑定：未验证（messageImprint 未能解析）")
+            if tsa_ok:
+                evidence_ts.append(f"TSA 链与用途：通过（{ts.get('tsa_chain_root') or '链已建立'}）")
+            else:
+                evidence_ts.append(
+                    f"TSA 链与用途：未通过（{ts.get('tsa_chain_status') or '链/EKU 校验失败'}）")
+
             return Diagnosis(
                 category="expired_with_timestamp_signature_ok",
                 verdict=VERDICT_VALID if st == "Valid" else VERDICT_UNKNOWN,
-                cause="签名者证书已过期；时间戳令牌的签名有效（TSA 信任链与用途未校验）",
-                confidence="medium",
-                advice=["这只能证明令牌本身没被篡改，不等于「可信时间戳」",
-                        f"时间戳由 {tsa or '未知 TSA'} 签发" + (f"（TSA 证书有效期至 {tsa_to}）" if tsa_to else ""),
-                        "需要完整结论时用 signtool verify /pa /t（会校验 TSA 链与用途）"],
-                evidence=evidence + [
-                    f"时间戳令牌：验证通过（{ts.get('token_oid') or 'RFC3161'}）",
-                    f"TSA：{ts.get('tsa_subject') or '未知'}",
-                ])
+                cause=("签名者证书已过期；时间戳令牌的签名有效，"
+                       "messageImprint 与 TSA 链/用途已验证" if full else
+                       "签名者证书已过期；时间戳令牌的签名有效，"
+                       "但 messageImprint / TSA 链与用途未完全验证"),
+                confidence="high" if full else "medium",
+                advice=["这证明令牌与文件签名绑定，且 TSA 链在签发时刻有效；"
+                        "TSA 的吊销状态仍需 signtool / 在线查询复核"
+                        if full else
+                        "这只能证明令牌本身没被篡改，不等于「完整可信时间戳」",
+                        f"时间戳由 {tsa or '未知 TSA'} 签发"
+                        + (f"（TSA 证书有效期至 {tsa_to}）" if tsa_to else ""),
+                        "需要最终结论时用 signtool verify /pa /t"],
+                evidence=evidence + evidence_ts)
         if ts.get("has_token") and not ts.get("token_ok"):
             return Diagnosis(
                 category="expired_with_broken_timestamp",

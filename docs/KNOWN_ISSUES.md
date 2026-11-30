@@ -46,8 +46,10 @@ OCSP 只接受 POST，GET/HEAD 失败会被判为 `inconclusive`，`auto` 可能
 ### 6. 代理只支持显式 HTTP/HTTPS
 `ProxyOverride` 绕过列表、PAC 求值、SOCKS 都不完整。README 已写明限制。
 
-### 7. 时间戳的 `messageImprint` 未校验
-只验令牌签名，没有验证"这个令牌确实对应当前文件的签名"。README 已列出。
+### 7. TSA 吊销状态未检查
+时间戳已验 messageImprint 绑定、TSA EKU、并以 genTime 构建链；但链构建用
+`RevocationMode=NoCheck`，TSA 证书是否被吊销没有查。最终结论仍建议
+`signtool verify /pa /t`。
 
 ### 11. 超大请求体返回连接重置而非 413
 服务端按 Content-Length 拒绝，但客户端此时还在发送，看到的是连接中断而不是明确的状态码。
@@ -67,7 +69,7 @@ OCSP 只接受 POST，GET/HEAD 失败会被判为 `inconclusive`，`auto` 可能
 ## P3
 
 ### 8. 测试覆盖仍偏重归因函数
-301 个用例里只有 5 个真调 Windows API（WinVerifyTrust / Catalog / 时间戳）。
+307 个用例里只有 5 个真调 Windows API（WinVerifyTrust / Catalog / 时间戳）。
 网络探测、代理、批量 UI 仍无自动化测试。
 
 ### 9. 只在 Windows 11 22621 上验证过

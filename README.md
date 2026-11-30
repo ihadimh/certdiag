@@ -208,45 +208,37 @@ Markdown 报告包含：结论、签名信息（含 WinVerifyTrust 的精确 HRE
 
 同时严格限制 HRESULT 的"一票否决"范围——只有 `CERT_E_REVOKED`、`TRUST_E_EXPLICIT_DISTRUST`、`TRUST_E_BAD_DIGEST` 这三种码能单独定性，其余只作为证据记录，避免 NOSIGNATURE 误伤目录签名文件。
 
-## 时间戳校验：从"有没有"到"令牌签名是否有效"
+## 时间戳校验：从"令牌验签"到"绑定 + TSA 链"
 
-签名者证书过期时，结论取决于时间戳。很多工具只告诉你"有时间戳"，`certdiag` 会把令牌拆开验一遍——但**只验到令牌自身**，这离"可信时间戳"还有距离：
+签名者证书过期时，结论取决于时间戳。certdiag 现在做四步：
+
+1. 解 PE 安全目录，`SignedCms` 验文件签名
+2. 找到 `1.3.6.1.4.1.311.3.3.1` 令牌，当独立 `SignedCms` 验签
+3. 解析令牌的 TSTInfo，取 `messageImprint`（哈希算法 + 摘要），
+   对**文件签名值**重算哈希并比对——这是"令牌确实对应这个文件"的绑定
+4. 取 TSA 证书：检查 EKU 是否含时间戳用途（`1.3.6.1.5.5.7.3.8`，兼容 Microsoft OID），
+   并以 TSTInfo 的 `genTime` 为验证时刻构建 `X509Chain`（`RevocationMode=NoCheck`）
+
+全部通过时给 **high**：
 
 ```
-文件：git.exe（副本）
-状态：Valid（签名已通过验证。）
-结论：✅ 有效 — 签名者证书已过期；时间戳令牌的签名有效（TSA 信任链与用途未校验）
-分类：expired_with_timestamp_signature_ok  置信度：medium
-建议：这只能证明令牌本身没被篡改，不等于「可信时间戳」；
-      时间戳由 Microsoft Public RSA Time Stamping Authority 签发（TSA 证书有效期至 2026-10-23）；
-      需要完整结论时用 signtool verify /pa /t（会校验 TSA 链与用途）
+结论：✅ 有效 — 签名者证书已过期；时间戳令牌的签名有效，messageImprint 与 TSA 链/用途已验证
+分类：expired_with_timestamp_signature_ok  置信度：high
+未验证：TSA 吊销状态；…
 ```
 
-做法（借 .NET 的 `SignedCms`，不手写 ASN.1）：
-
-1. 从 PE 安全目录取出 PKCS#7 blob
-2. `SignedCms.Decode` → `CheckSignature` 确认文件签名本身完好
-3. 遍历未认证属性，找到时间戳令牌（`1.3.6.1.4.1.311.3.3.1`）
-4. 把令牌当成独立的 `SignedCms` 再验一次（`CheckSignature(true)`，只验签名，不验签名者可信性）
-5. 取 TSA 证书的主体与有效期
-
-**没有做的**（所以置信度只给 medium）：
-
-- 没有校验令牌里的 `messageImprint` 是否对应当前文件签名（RFC 3161 的绑定关系）
-- 没有校验 TSA 证书是否带时间戳用途（EKU `1.3.6.1.5.5.7.3.8`）
-- 没有校验 TSA 证书链在签发时刻是否有效
-
-这三项需要完整的 CMS 解析与链校验，本工具暂不具备；需要完整结论时用 `signtool verify /pa /t`。
-
-三种结论：
+只验到令牌签名时仍是 medium；绑定不符会单独分类：
 
 | 情况 | 分类 | 置信度 |
 |---|---|---|
-| 令牌验签通过 | `expired_with_timestamp_signature_ok` | medium（只证明令牌未被篡改） |
-| 有令牌但验签失败 | `expired_with_broken_timestamp` | medium（结论 unknown） |
-| 只有"有时间戳"的标记 | `expired_with_timestamp` | medium（推测） |
+| 令牌验签 + 绑定 + TSA 链/EKU 全通过 | `expired_with_timestamp_signature_ok` | high |
+| 令牌验签通过，但绑定/链未验证 | `expired_with_timestamp_signature_ok` | medium |
+| `messageImprint` 与文件签名不匹配 | `timestamp_binding_mismatch` | low（unknown） |
+| 有令牌但验签失败 | `expired_with_broken_timestamp` | medium（unknown） |
+| 只有"有时间戳"标记 | `expired_with_timestamp` | medium（推测） |
 
-> 只在"签名者证书已过期"时才跑（约 250 ms），批量扫描不受影响；`--timestamp` 可强制开启。
+**仍未做**：TSA 证书的吊销检查（链用 `NoCheck`）；`signtool verify /pa /t` 仍是最终裁决。
+耗时约 350 ms/文件（多一次链构建）；只在证书过期时跑，`--timestamp` 可强制开启。
 
 ## 性能
 
@@ -400,7 +392,7 @@ certdiag/
 │   ├── report.py     # JSON / Markdown / 终端
 │   ├── ui.py         # 本地 Web 界面（http.server + 单页）
 │   └── cli.py        # 命令行
-├── tests/                # 301 个用例（含 Windows API 集成测试）
+├── tests/                # 307 个用例（含 Windows API 集成测试）
 ├── samples/          # 样本生成脚本（有效 / 篡改）
 ├── docs/             # 截图 + rules.json + 技术文章
 ├── verify.py         # 一键自检
@@ -423,10 +415,10 @@ certdiag/
 
 ```bash
 python -m unittest discover -s tests -v
-# Ran 301 tests ... OK
+# Ran 307 tests ... OK
 
 python tools/ui_selftest.py          # 界面 12 项 HTTP 自检
-python verify.py                     # 301 个测试 + 3 个真实场景
+python verify.py                     # 307 个测试 + 3 个真实场景
 ```
 
 测试固定的不变量：
@@ -441,7 +433,7 @@ python verify.py                     # 301 个测试 + 3 个真实场景
 | 场景 | 结果 |
 |---|---|
 | 正常签名的商业软件 | `valid`，链 3 跳，CRL 可达 |
-| 证书过期且时间戳令牌验签通过 | `expired_with_timestamp_signature_ok`，置信度 medium |
+| 证书过期且时间戳绑定 + TSA 链通过 | `expired_with_timestamp_signature_ok`，置信度 high（全通过）/ medium（部分） |
 | 证书过期但没有时间戳信息 | `expired_with_timestamp`，置信度 medium（推测） |
 | 系统组件（仅目录签名） | `catalog_only_trust`，附 `.cat` 路径与签名状态 |
 | OCSP 端点拒绝 GET | 标记 `inconclusive`，不影响总体结论 |
@@ -564,7 +556,7 @@ python -m certdiag app.exe --revoke=auto    # 推荐：先探路再决定要不�
         {"a": "powershell: Valid", "b": "winverifytrust: 0x80096011",
          "reason": "系统状态说有效，WinVerifyTrust 却报错"}
       ],
-      "not_checked": ["吊销状态（档位 off）", "时间戳绑定与 TSA 信任链"],
+      "not_checked": ["吊销状态（档位 off）", "TSA 吊销状态"],
       "confidence_basis": "证据之间存在冲突，无法给出一致结论",
       "signals": {
         "authenticode_status": "Valid",
@@ -593,7 +585,7 @@ python -m certdiag app.exe --revoke=auto    # 推荐：先探路再决定要不�
 python -m certdiag app.exe --strict --revoke=auto
 ```
 
-严格模式下，任何**影响结论**的证据缺口（吊销未查、时间戳绑定未验、采集失败）
+严格模式下，任何**影响结论**的证据缺口（吊销未查、时间戳绑定/TSA 链未验、采集失败）
 都会把结论降为 `unknown`，而不是给一个 `valid`。
 
 | 配置 | `cmd.exe`（目录签名） |
@@ -675,7 +667,7 @@ python -m certdiag "C:\Program Files\XX" --only invalid --json bad.json
 python verify.py --report env.md
 ```
 
-生成的报告包含 Python 版本、PowerShell 路径与版本、`Get-AuthenticodeSignature` / `Get-FileHash` 是否可用、代理状态、可选依赖情况，以及 301 个测试的结果——**CI 抓到的三个环境差异 bug，这份报告能一次性暴露**。
+生成的报告包含 Python 版本、PowerShell 路径与版本、`Get-AuthenticodeSignature` / `Get-FileHash` 是否可用、代理状态、可选依赖情况，以及 307 个测试的结果——**CI 抓到的三个环境差异 bug，这份报告能一次性暴露**。
 
 ## 批量保护与置信度门禁
 
@@ -698,7 +690,7 @@ min-confidence 不改结论，只改退出码。
 ```yaml
 - uses: actions/checkout@v4
 
-- uses: ihadimh/certdiag@v2.4.1
+- uses: ihadimh/certdiag@v2.4.2
   with:
     paths: dist
     fail-on: invalid
@@ -785,7 +777,7 @@ python verify.py
 | 限制 | 影响 | 计划 |
 |---|---|---|
 | 目录签名只做"查找 + 验证 .cat 自身签名" | 未做 `WinVerifyTrust` 的完整目录校验 | v3 补 `WINTRUST_CATALOG_INFO` |
-| 时间戳只验令牌签名与 TSA 证书信息 | 未做 TSA 完整信任链与吊销检查 | v3 补 `CertGetCertificateChain` |
+| 时间戳已验绑定与 TSA 链/EKU | 未查 TSA 吊销（链用 NoCheck） | v3 补 TSA 吊销 |
 | 不验证 OCSP 响应签名 | 只判断可达性 | v3 用 `cryptography` 做 ASN.1 校验 |
 | 代理只读环境变量与 IE 设置 | 不解析 PAC 脚本，PAC 环境仍可能误判 | v3 支持 PAC |
 | 双签名（嵌套签名）只取第一个签名者 | 多签文件的证据不完整 | 见 issue #1 |

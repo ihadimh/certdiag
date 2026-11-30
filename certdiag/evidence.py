@@ -171,7 +171,11 @@ def not_checked(collected: dict, *, timestamp: dict | None = None,
     elif not ts.get("token_ok"):
         out.append("时间戳令牌（未解析或验签失败）")
     else:
-        out.append("时间戳绑定与 TSA 信任链（messageImprint / EKU / 链时效）")
+        if ts.get("imprint_ok") is not True:
+            out.append("时间戳绑定（messageImprint）")
+        if not (ts.get("tsa_chain_ok") is True and ts.get("tsa_eku_ok") is True):
+            out.append("TSA 链与用途（EKU / 链时效）")
+        out.append("TSA 吊销状态")
 
     if (catalog or {}).get("found"):
         out.append("目录签名的独立复核（成员校验依赖 Windows 的结果）")
@@ -191,7 +195,7 @@ def not_checked(collected: dict, *, timestamp: dict | None = None,
     return out
 
 
-STRICT_CRITICAL_PREFIXES = ("吊销状态", "全部签名信息", "时间戳绑定")
+STRICT_CRITICAL_PREFIXES = ("吊销状态", "全部签名信息", "时间戳绑定", "TSA 链")
 
 
 def strict_critical(missing: list[str]) -> list[str]:
