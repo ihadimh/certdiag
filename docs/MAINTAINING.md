@@ -38,7 +38,7 @@
 改完任何东西，跑这三条：
 
 ```powershell
-python -m unittest discover -s tests     # 298 个用例
+python -m unittest discover -s tests     # 301 个用例
 python verify.py                         # 4 个真实场景
 python -m certdiag "C:\Windows\System32\cmd.exe" --no-probe
 ```
@@ -84,6 +84,7 @@ python -m certdiag "不存在的文件"                     # 退出码 3
 | `tools/coverage_probe.py` | 零依赖行覆盖统计 | 加测试后看盲区 |
 | `tools/ui_selftest.py` | 本地 UI 的 13 项 HTTP 自检 | 改 ui.py 后 |
 | `tools/demo.py` | 五个典型场景的一览表（截图/演示用） | 发布前 |
+| `tools/benchmark.py` | 小语料基准（21 样本，混淆矩阵） | 改归因/PE 逻辑后 |
 | `tools/build_corpus.py` | 生成语料（`--limit N` 控制规模） | 改归因规则后 |
 | `tools/build_portable.py` | 打包便携版 | 发布 |
 | `tools/real_path_audit.py` | 真实 PowerShell / 网络路径审计（31 项） | 改采集层后 |

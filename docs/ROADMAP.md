@@ -13,7 +13,7 @@
 | # | 目标 | 内容 | 工作量 | 依赖 | 状态 |
 |---|---|---|---|---|---|
 | M1 | 打包与 API 验证 | 干净 Windows `pip install`；`--version`；semver/弃用策略；wheel | 2–3 天 | 无 | ✅ 完成（windows-latest：安装/CLI/库/wheel 全过） |
-| M2 | 标注语料 + 基准 | 每类 10+ 样本；precision/recall；`docs/BENCHMARK.md` | 1 周 | 真实样本（issue #3） | 待做 |
+| M2 | 标注语料 + 基准 | 每类 10+ 样本；precision/recall；`docs/BENCHMARK.md` | 1 周 | 真实样本（issue #3） | v0.1 完成（21 样本，21/21；扩样待做） |
 | M3 | 时间戳绑定 + TSA 链 | `messageImprint`、TSA EKU、签发时刻链；关键分类升到 `high` | 2–4 周 | ASN.1/CMS + 样本 | 待做 |
 | M4 | 目录完整语义 | `WINTRUST_CATALOG_INFO` 成员校验；明确"信系统"边界 | 1–2 周 | Windows API 细节 | 待做 |
 | M5 | Authenticode 签名 | 自己的启动器 exe + SignPath / Azure Trusted Signing | 代码 2–3 天；等待 2–6 周 | 证书/审核 | 待做 |
@@ -28,7 +28,7 @@
 - GitHub Action（真实 Windows runner 自测通过）
 - Sigstore 签名（release 附带 `.sigstore.json`）
 - 文档：`CONFIDENCE.md`、`ERRORS.md` + 10 个错误分页
-- 298 个测试，行覆盖 90.7%
+- 301 个测试，行覆盖 90.7%
 - M1：`pip install .` / `certdiag --version` / `from certdiag import attribute` / wheel
   在 windows-latest 全部通过（wheel：`certdiag-2.4.1-py3-none-any.whl`）
 
