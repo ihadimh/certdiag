@@ -17,3 +17,7 @@ class UnsupportedPlatformError(CertdiagError):
 
 class DependencyError(CertdiagError):
     """缺少运行依赖（例如找不到 PowerShell）。"""
+
+
+class ManifestError(CertdiagError):
+    """manifest 格式/路径/签名等校验失败。"""

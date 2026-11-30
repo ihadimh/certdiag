@@ -69,7 +69,7 @@ OCSP 只接受 POST，GET/HEAD 失败会被判为 `inconclusive`，`auto` 可能
 ## P3
 
 ### 8. 测试覆盖仍偏重归因函数
-318 个用例里只有 5 个真调 Windows API（WinVerifyTrust / Catalog / 时间戳）。
+333 个用例里只有 5 个真调 Windows API（WinVerifyTrust / Catalog / 时间戳）。
 网络探测、代理、批量 UI 仍无自动化测试。
 
 ### 9. 只在 Windows 11 22621 上验证过
@@ -144,3 +144,11 @@ token 与 TSA，不能同时表达两个签名者各自的时间戳。
 ### 23. `--revoke=cache` 依赖本机缓存
 同一台机器先跑 `auto` 再跑 `cache`，结论可能不同；CI runner 是全新环境时也可能不同。
 需要可复现结论时用 `--revoke=off`（明确“未检查”）或 `--revoke=online`。
+
+### 24. `verify-manifest` 只支持 JSON + minisign
+Phase 1 不支持 cosign/GPG/`SHA256SUMS`、SARIF、Web UI；manifest 未签名时只能 `--unsigned`
+（退出码 2），不能把哈希匹配当成“发布者可信”。旧 manifest 重放、有效期、TOCTOU 也尚未解决。
+
+### 25. 时间戳存在但未被采集到，可能落到 `expired`
+如果系统/API 没有返回 timestamper，而证书已过期，`expired` 分支可能给出 invalid。
+这是残余风险；需要完整时间戳时用 `--timestamp`，并用 `signtool verify /pa /t` 复核。

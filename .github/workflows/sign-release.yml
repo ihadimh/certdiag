@@ -6,9 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 要签名的 release tag（例如 v2.4.4）
+        description: 要签名的 release tag（例如 v2.5.0）
         required: true
-        default: v2.4.4
+        default: v2.5.0
 
 permissions:
   contents: write

@@ -407,6 +407,11 @@ def without_signature(reports: list[dict]) -> list[dict]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    raw = list(sys.argv[1:] if argv is None else argv)
+    if raw[:1] == ["verify-manifest"]:
+        from .manifest_cli import main as manifest_main
+        return manifest_main(raw[1:])
+
     fix_console()
     ap = argparse.ArgumentParser(
         prog="certdiag",

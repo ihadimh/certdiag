@@ -85,7 +85,8 @@ def check_categories() -> None:
 def check_flags() -> None:
     # 参数可能来自 certdiag CLI，也可能来自 tools/ 或 verify.py。
     # 取全仓库并集：既能抓住拼错的参数，又不会把别的脚本的参数误报成问题。
-    files = [ROOT / "certdiag" / "cli.py", ROOT / "verify.py"] + sorted((ROOT / "tools").glob("*.py"))
+    files = [ROOT / "certdiag" / "cli.py", ROOT / "certdiag" / "manifest_cli.py",
+                 ROOT / "verify.py"] + sorted((ROOT / "tools").glob("*.py"))
     flags: set[str] = {"--help"}
     for f in files:
         src = read(f)
