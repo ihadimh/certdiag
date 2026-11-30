@@ -381,9 +381,10 @@ def _render_md(payload: dict) -> str:
     ]
     for r in payload["files"]:
         d = ((r.get("diagnosis") or {}).get("diagnosis") or {})
+        why = (r.get("error") or d.get("cause") or "").replace("|", "\\|")
         lines.append(
             f"| {r['status']} | `{r['path']}` | `{d.get('category') or '-'}` | "
-            f"{d.get('confidence') or '-'} | {(r.get('error') or d.get('cause') or '').replace('|', '\\|')} |")
+            f"{d.get('confidence') or '-'} | {why} |")
     if payload["extras"]:
         lines += ["", "## 清单外文件", ""]
         lines += [f"- `{x}`" for x in payload["extras"]]

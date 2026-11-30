@@ -712,7 +712,7 @@ min-confidence 不改结论，只改退出码。
 ```yaml
 - uses: actions/checkout@v4
 
-- uses: ihadimh/certdiag@v2.5.0
+- uses: ihadimh/certdiag@v2.5.1
   with:
     paths: dist
     fail-on: invalid
