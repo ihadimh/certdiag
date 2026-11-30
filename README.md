@@ -395,7 +395,7 @@ certdiag/
 │   ├── report.py     # JSON / Markdown / 终端
 │   ├── ui.py         # 本地 Web 界面（http.server + 单页）
 │   └── cli.py        # 命令行
-├── tests/                # 316 个用例（含 Windows API 集成测试）
+├── tests/                # 318 个用例（含 Windows API 集成测试）
 ├── samples/          # 样本生成脚本（有效 / 篡改）
 ├── docs/             # 截图 + rules.json + 技术文章
 ├── verify.py         # 一键自检
@@ -418,10 +418,10 @@ certdiag/
 
 ```bash
 python -m unittest discover -s tests -v
-# Ran 316 tests ... OK
+# Ran 318 tests ... OK
 
 python tools/ui_selftest.py          # 界面 12 项 HTTP 自检
-python verify.py                     # 316 个测试 + 3 个真实场景
+python verify.py                     # 318 个测试 + 3 个真实场景
 ```
 
 测试固定的不变量：
@@ -670,7 +670,7 @@ python -m certdiag "C:\Program Files\XX" --only invalid --json bad.json
 python verify.py --report env.md
 ```
 
-生成的报告包含 Python 版本、PowerShell 路径与版本、`Get-AuthenticodeSignature` / `Get-FileHash` 是否可用、代理状态、可选依赖情况，以及 316 个测试的结果——**CI 抓到的三个环境差异 bug，这份报告能一次性暴露**。
+生成的报告包含 Python 版本、PowerShell 路径与版本、`Get-AuthenticodeSignature` / `Get-FileHash` 是否可用、代理状态、可选依赖情况，以及 318 个测试的结果——**CI 抓到的三个环境差异 bug，这份报告能一次性暴露**。
 
 ## 批量保护与置信度门禁
 
@@ -693,7 +693,7 @@ min-confidence 不改结论，只改退出码。
 ```yaml
 - uses: actions/checkout@v4
 
-- uses: ihadimh/certdiag@v2.4.3
+- uses: ihadimh/certdiag@v2.4.4
   with:
     paths: dist
     fail-on: invalid
@@ -783,7 +783,7 @@ python verify.py
 | 时间戳已验绑定与 TSA 链/EKU | 未查 TSA 吊销（链用 NoCheck） | v3 补 TSA 吊销 |
 | 不验证 OCSP 响应签名 | 只判断可达性 | v3 用 `cryptography` 做 ASN.1 校验 |
 | 代理只读环境变量与 IE 设置 | 不解析 PAC 脚本，PAC 环境仍可能误判 | v3 支持 PAC |
-| 双签名（嵌套签名）只取第一个签名者 | 多签文件的证据不完整 | 见 issue #1 |
+| 多签名只绑定一个时间戳 | 所有签名者都验签，但报告只展示一个 token/TSA | 见 KNOWN_ISSUES #22 |
 | 旧式 PKCS#9 countersignature 只记录不验签 | 老文件（如 d3dx9）显示 `expired_with_timestamp` | 见 issue #6 |
 | 没有真实已吊销证书样本 | `revoked` 分支只有单元测试 | 见 issue #3 |
 

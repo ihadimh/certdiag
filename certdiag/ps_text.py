@@ -52,7 +52,9 @@ function Get-TsRecord {
   param([string]$Path)
   $out = [ordered]@{
     path = $Path; has_signature = $false; signature_ok = $false
+    signer_count = 0; signer_signatures_ok = $false
     has_token = $false; token_ok = $false; token_oid = $null
+    token_count = 0; token_signer_index = $null
     has_legacy_countersignature = $false; has_nested_signature = $false
     tsa_subject = $null; tsa_not_before = $null; tsa_not_after = $null
     file_signature_b64 = $null; token_content_b64 = $null; ts_gen_time = $null
@@ -111,56 +113,69 @@ function Get-TsRecord {
 
     $cms = New-Object System.Security.Cryptography.Pkcs.SignedCms
     $cms.Decode($p7)
-    try { $cms.CheckSignature($true); $out.signature_ok = $true }
-    catch { $out.error = "签名校验失败：$($_.Exception.Message)" }
+    $out.signer_count = $cms.SignerInfos.Count
+    $out.signer_signatures_ok = $true
+    foreach ($si in $cms.SignerInfos) {
+      try { $si.CheckSignature($true) }
+      catch {
+        $out.signer_signatures_ok = $false
+        if (-not $out.error) { $out.error = "签名校验失败：$($_.Exception.Message)" }
+      }
+    }
+    $out.signature_ok = $out.signer_signatures_ok
 
-    # OID：311.3.3.1 = RFC3161 时间戳；1.2.840.113549.1.9.6 = 旧式 countersignature；
-    #      311.2.4.1 = 嵌套签名（不是时间戳）
-    foreach ($ua in $cms.SignerInfos[0].UnsignedAttributes) {
-      if ($ua.Oid.Value -eq '1.2.840.113549.1.9.6') {
-        $out.has_legacy_countersignature = $true
-        continue
-      }
-      if ($ua.Oid.Value -eq '1.3.6.1.4.1.311.2.4.1') {
-        $out.has_nested_signature = $true
-        continue
-      }
-      if ($ua.Oid.Value -eq '1.3.6.1.4.1.311.3.3.1') {
-        $out.has_token = $true
-        $out.token_oid = $ua.Oid.Value
-        $ts = New-Object System.Security.Cryptography.Pkcs.SignedCms
-        $ts.Decode($ua.Values[0].RawData)
-        try { $ts.CheckSignature($true); $out.token_ok = $true }
-        catch { $out.error = "时间戳令牌校验失败：$($_.Exception.Message)" }
-        $tsa = $ts.SignerInfos[0].Certificate
-        $out.file_signature_b64 = [Convert]::ToBase64String($cms.SignerInfos[0].GetSignature())
-        $out.token_content_b64 = [Convert]::ToBase64String($ts.ContentInfo.Content)
-        $gt = Get-TsGenTime $ts.ContentInfo.Content
-        if ($gt) { $out.ts_gen_time = $gt.ToString('yyyy-MM-ddTHH:mm:ssZ') }
-        if ($tsa) {
-          $out.tsa_subject = $tsa.Subject
-          $out.tsa_not_before = $tsa.NotBefore.ToString('yyyy-MM-ddTHH:mm:ss')
-          $out.tsa_not_after = $tsa.NotAfter.ToString('yyyy-MM-ddTHH:mm:ss')
-          $ekus = @()
-          foreach ($ext in $tsa.Extensions) {
-            if ($ext.Oid.Value -eq '2.5.29.37') {
-              foreach ($o in $ext.EnhancedKeyUsages) { $ekus += $o.Value }
+    # 遍历所有签名者，不只第一个；多签名/双重签名不再漏验
+    $si_index = 0
+    foreach ($si in $cms.SignerInfos) {
+      foreach ($ua in $si.UnsignedAttributes) {
+        if ($ua.Oid.Value -eq '1.2.840.113549.1.9.6') {
+          $out.has_legacy_countersignature = $true
+          continue
+        }
+        if ($ua.Oid.Value -eq '1.3.6.1.4.1.311.2.4.1') {
+          $out.has_nested_signature = $true
+          continue
+        }
+        if ($ua.Oid.Value -eq '1.3.6.1.4.1.311.3.3.1') {
+          $out.has_token = $true
+          $out.token_oid = $ua.Oid.Value
+          $out.token_count = [int]$out.token_count + 1
+          $out.token_signer_index = $si_index
+          $ts = New-Object System.Security.Cryptography.Pkcs.SignedCms
+          $ts.Decode($ua.Values[0].RawData)
+          try { $ts.CheckSignature($true); $out.token_ok = $true }
+          catch { $out.error = "时间戳令牌校验失败：$($_.Exception.Message)" }
+          $tsa = $ts.SignerInfos[0].Certificate
+          $out.file_signature_b64 = [Convert]::ToBase64String($si.GetSignature())
+          $out.token_content_b64 = [Convert]::ToBase64String($ts.ContentInfo.Content)
+          $gt = Get-TsGenTime $ts.ContentInfo.Content
+          if ($gt) { $out.ts_gen_time = $gt.ToString('yyyy-MM-ddTHH:mm:ssZ') }
+          if ($tsa) {
+            $out.tsa_subject = $tsa.Subject
+            $out.tsa_not_before = $tsa.NotBefore.ToString('yyyy-MM-ddTHH:mm:ss')
+            $out.tsa_not_after = $tsa.NotAfter.ToString('yyyy-MM-ddTHH:mm:ss')
+            $ekus = @()
+            foreach ($ext in $tsa.Extensions) {
+              if ($ext.Oid.Value -eq '2.5.29.37') {
+                foreach ($o in $ext.EnhancedKeyUsages) { $ekus += $o.Value }
+              }
+            }
+            $out.tsa_eku = $ekus
+            $out.tsa_eku_ok = (($ekus -contains '1.3.6.1.5.5.7.3.8') -or
+                               ($ekus -contains '1.3.6.1.4.1.311.10.3.2'))
+            $chain = New-Object System.Security.Cryptography.X509Certificates.X509Chain
+            $chain.ChainPolicy.RevocationMode = [System.Security.Cryptography.X509Certificates.X509RevocationMode]::NoCheck
+            if ($gt) { $chain.ChainPolicy.VerificationTime = $gt }
+            $out.tsa_chain_ok = $chain.Build($tsa)
+            $out.tsa_chain_status = (($chain.ChainStatus | ForEach-Object { $_.StatusInformation.Trim() }) -join '; ')
+            if ($chain.ChainElements.Count -gt 0) {
+              $out.tsa_chain_root = $chain.ChainElements[$chain.ChainElements.Count - 1].Certificate.Subject
             }
           }
-          $out.tsa_eku = $ekus
-          $out.tsa_eku_ok = (($ekus -contains '1.3.6.1.5.5.7.3.8') -or
-                             ($ekus -contains '1.3.6.1.4.1.311.10.3.2'))
-          $chain = New-Object System.Security.Cryptography.X509Certificates.X509Chain
-          $chain.ChainPolicy.RevocationMode = [System.Security.Cryptography.X509Certificates.X509RevocationMode]::NoCheck
-          if ($gt) { $chain.ChainPolicy.VerificationTime = $gt }
-          $out.tsa_chain_ok = $chain.Build($tsa)
-          $out.tsa_chain_status = (($chain.ChainStatus | ForEach-Object { $_.StatusInformation.Trim() }) -join '; ')
-          if ($chain.ChainElements.Count -gt 0) {
-            $out.tsa_chain_root = $chain.ChainElements[$chain.ChainElements.Count - 1].Certificate.Subject
-          }
+          break
         }
-        break
       }
+      $si_index++
     }
   }
   catch { $out.error = $_.Exception.Message }

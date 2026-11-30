@@ -359,6 +359,16 @@ def count_verdicts(reports: list[dict]) -> dict[str, int]:
     return counts
 
 
+def count_unchecked_revocation(reports: list[dict]) -> int:
+    """有多少文件的未验证项里包含吊销。批量摘要用它提醒 valid 不等于吊销通过。"""
+    n = 0
+    for rep in reports:
+        missing = (rep.get("diagnosis") or {}).get("not_checked") or []
+        if any("吊销" in str(x) for x in missing):
+            n += 1
+    return n
+
+
 def exit_code(reports: list[dict], fail_on: str = "invalid") -> int:
     """把诊断结果映射成退出码，供脚本和 CI 直接消费。
 
@@ -516,6 +526,9 @@ def main(argv: list[str] | None = None) -> int:
               f"无法判定 {counts.get('unknown', 0)}")
         if args.only != "all":
             print(f"按 --only {args.only} 筛选后输出 {len(shown)} 个")
+        unchecked_rev = count_unchecked_revocation(reports)
+        if unchecked_rev:
+            print(f"未检查吊销：{unchecked_rev} 个（valid 不等于吊销通过）")
         for rep in shown:
             v = rep["diagnosis"]["verdict"]
             mark = {"valid": "✅", "invalid": "❌", "unknown": "⚠️"}.get(v, "·")

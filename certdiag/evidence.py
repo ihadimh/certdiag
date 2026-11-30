@@ -177,6 +177,19 @@ def not_checked(collected: dict, *, timestamp: dict | None = None,
             out.append("TSA 链与用途（EKU / 链时效）")
         out.append("TSA 吊销状态")
 
+    try:
+        signer_count = int(collected.get("signer_count") or 1)
+    except (TypeError, ValueError):
+        signer_count = 1
+    if signer_count > 1:
+        out.append(f"多签名（共 {signer_count} 个签名者；时间戳只绑定一个）")
+    try:
+        token_count = int(collected.get("token_count") or 0)
+    except (TypeError, ValueError):
+        token_count = 0
+    if token_count > 1:
+        out.append(f"多个时间戳令牌（{token_count} 个，只绑定一个）")
+
     if (catalog or {}).get("found"):
         out.append("目录签名的独立复核（成员校验依赖 Windows 的结果）")
     else:

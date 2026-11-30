@@ -69,7 +69,7 @@ OCSP 只接受 POST，GET/HEAD 失败会被判为 `inconclusive`，`auto` 可能
 ## P3
 
 ### 8. 测试覆盖仍偏重归因函数
-316 个用例里只有 5 个真调 Windows API（WinVerifyTrust / Catalog / 时间戳）。
+318 个用例里只有 5 个真调 Windows API（WinVerifyTrust / Catalog / 时间戳）。
 网络探测、代理、批量 UI 仍无自动化测试。
 
 ### 9. 只在 Windows 11 22621 上验证过
@@ -136,3 +136,11 @@ Windows 对某些"PE 标记不规范"的签名会返回 `0x80096011`，即使签
 ### 21. Web 界面无认证（本机单用户假设）
 `--ui` 只监听 127.0.0.1，不提供认证；同机进程可访问，且**不应**通过反向代理暴露到局域网。
 详见 `SECURITY.md`。
+
+### 22. 多签名只绑定一个时间戳
+所有 `SignerInfo` 都会 `CheckSignature`，多个 token 也会计数；但报告只展示/绑定一个
+token 与 TSA，不能同时表达两个签名者各自的时间戳。
+
+### 23. `--revoke=cache` 依赖本机缓存
+同一台机器先跑 `auto` 再跑 `cache`，结论可能不同；CI runner 是全新环境时也可能不同。
+需要可复现结论时用 `--revoke=off`（明确“未检查”）或 `--revoke=online`。

@@ -102,3 +102,27 @@ class TestStrictMode(unittest.TestCase):
         changed, _ = apply_strict(d, ["目录签名的独立复核（成员校验依赖 Windows 的结果）"])
         self.assertFalse(changed)
         self.assertEqual(d.verdict, "valid")
+
+
+class TestMultiSignerNotice(unittest.TestCase):
+    def test_multiple_signers_and_tokens_are_listed(self):
+        from certdiag.evidence import not_checked
+        out = not_checked({"path": "x.exe", "pe": {"is_pe": True}, "signer_count": 2,
+                           "token_count": 2},
+                          timestamp={"has_signature": True, "token_ok": True,
+                                     "imprint_ok": True, "tsa_chain_ok": True,
+                                     "tsa_eku_ok": True})
+        text = " ".join(out)
+        self.assertIn("多签名", text)
+        self.assertIn("多个时间戳令牌", text)
+
+
+class TestUncheckedRevocationCount(unittest.TestCase):
+    def test_counts_reports_with_revocation_in_not_checked(self):
+        from certdiag.cli import count_unchecked_revocation
+        reports = [
+            {"diagnosis": {"not_checked": ["吊销状态（档位 off）", "TSA 吊销状态"]}},
+            {"diagnosis": {"not_checked": ["目录签名（该文件未使用）"]}},
+            {"diagnosis": {}},
+        ]
+        self.assertEqual(count_unchecked_revocation(reports), 1)
