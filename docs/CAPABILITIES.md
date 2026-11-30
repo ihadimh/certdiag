@@ -52,7 +52,7 @@
 | 正常嵌入签名、链完整、未过期 | `valid_revocation_unchecked`（默认档）或 `checked_ok` | medium / high | 默认档不含吊销 |
 | 签名后内容被改 | `hresult:TRUST_E_BAD_DIGEST` / `invalid` | high | 最可靠的一类 |
 | 系统组件（目录签名） | `catalog_only_trust` | high | 已校验 `.cat` 自身状态 |
-| 证书过期，时间戳绑定 + TSA 链通过 | `expired_with_timestamp_signature_ok` | high（全通过）/ medium（部分） | TSA 吊销仍未查 |
+| 证书过期，时间戳绑定 + TSA 链通过 | `expired_with_timestamp_signature_ok` | medium（TSA 吊销未查；high 需等吊销检查） | TSA 吊销仍未查 |
 | 确实没有签名 | `no_signature` | high | ≠ 被篡改 |
 | 文件被截断/头损坏 | `corrupt_pe` / `not_pe_file` | medium | 先重新下载 |
 | 吊销状态真查到了 | `valid_revocation_checked_ok` / `revoked` | high | 需要 `--revoke≠off` |

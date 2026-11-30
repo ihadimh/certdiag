@@ -72,9 +72,16 @@ class TestAttribution(unittest.TestCase):
                                   timestamp=ts))
 
     def test_full_verification_is_high(self):
-        d = self._diag(imprint_ok=True, tsa_chain_ok=True, tsa_eku_ok=True)
+        d = self._diag(imprint_ok=True, tsa_chain_ok=True, tsa_eku_ok=True,
+                       tsa_revocation_ok=True)
         self.assertEqual(d.category, "expired_with_timestamp_signature_ok")
         self.assertEqual(d.confidence, "high")
+
+    def test_missing_tsa_revocation_is_medium(self):
+        d = self._diag(imprint_ok=True, tsa_chain_ok=True, tsa_eku_ok=True)
+        self.assertEqual(d.category, "expired_with_timestamp_signature_ok")
+        self.assertEqual(d.confidence, "medium")
+        self.assertIn("TSA 吊销", d.cause)
 
     def test_binding_mismatch_is_unknown_low(self):
         d = self._diag(imprint_ok=False, tsa_chain_ok=True, tsa_eku_ok=True)

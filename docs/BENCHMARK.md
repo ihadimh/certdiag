@@ -27,9 +27,9 @@
 | 畸形 PE | 10 | 10 | unknown | `suspect_pe_structure`（medium） |
 | 非 PE | 10 | 10 | unknown | `not_pe_file`（medium） |
 | 截断 PE | 10 | 10 | unknown | `corrupt_pe`（medium） |
-| 已签名样本 | 10 | 10 | valid | `expired_with_timestamp_signature_ok`（high） |
+| 已签名样本 | 10 | 10 | valid | `expired_with_timestamp_signature_ok`（medium） |
 | 篡改样本 | 10 | 10 | invalid | `hresult:TRUST_E_BAD_DIGEST`（high） |
-| 过期 + 时间戳 | 10 | 10 | valid | `expired_with_timestamp_signature_ok`（high） |
+| 过期 + 时间戳 | 10 | 10 | valid | `expired_with_timestamp_signature_ok`（medium） |
 
 混淆矩阵：
 

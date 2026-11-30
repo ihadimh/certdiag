@@ -157,7 +157,7 @@ certdiag --version
 文件：C:\Windows\System32\cmd.exe
 状态：Valid（Signature verified.）
 结论：✅ 有效 — 文件自身没有嵌入式签名，有效性来自目录签名（catalog）
-分类：catalog_only_trust  置信度：high
+分类：catalog_only_trust  置信度：medium
 目录签名：Microsoft-Windows-Client-Desktop-Required-Package0511~...~10.0.22621.2506.cat（Valid）
 ```
 
@@ -167,7 +167,7 @@ certdiag --version
 文件：C:\Program Files\Cisco Packet Tracer 9.0.1\bin\PacketTracer.exe
 状态：Valid（Signature verified.）
 结论：✅ 有效 — 签名、证书链与吊销状态均已检查通过
-分类：valid_revocation_checked_ok  置信度：high
+分类：valid_revocation_checked_ok  置信度：medium
 ```
 
 Markdown 报告包含：结论、签名信息（含 WinVerifyTrust 的精确 HRESULT）、证书链逐跳表格、目录签名、每个吊销地址的 DNS/TCP/HTTP 探测结果。
@@ -226,7 +226,7 @@ Markdown 报告包含：结论、签名信息（含 WinVerifyTrust 的精确 HRE
 
 ```
 结论：✅ 有效 — 签名者证书已过期；时间戳令牌的签名有效，messageImprint 与 TSA 链/用途已验证
-分类：expired_with_timestamp_signature_ok  置信度：high
+分类：expired_with_timestamp_signature_ok  置信度：medium
 未验证：TSA 吊销状态；…
 ```
 
@@ -234,7 +234,7 @@ Markdown 报告包含：结论、签名信息（含 WinVerifyTrust 的精确 HRE
 
 | 情况 | 分类 | 置信度 |
 |---|---|---|
-| 令牌验签 + 绑定 + TSA 链/EKU 全通过 | `expired_with_timestamp_signature_ok` | high |
+| 令牌验签 + 绑定 + TSA 链/EKU 全通过 | `expired_with_timestamp_signature_ok` | medium（TSA 吊销未查） |
 | 令牌验签通过，但绑定/链未验证 | `expired_with_timestamp_signature_ok` | medium |
 | `messageImprint` 与文件签名不匹配 | `timestamp_binding_mismatch` | low（unknown） |
 | 有令牌但验签失败 | `expired_with_broken_timestamp` | medium（unknown） |
@@ -395,7 +395,7 @@ certdiag/
 │   ├── report.py     # JSON / Markdown / 终端
 │   ├── ui.py         # 本地 Web 界面（http.server + 单页）
 │   └── cli.py        # 命令行
-├── tests/                # 315 个用例（含 Windows API 集成测试）
+├── tests/                # 316 个用例（含 Windows API 集成测试）
 ├── samples/          # 样本生成脚本（有效 / 篡改）
 ├── docs/             # 截图 + rules.json + 技术文章
 ├── verify.py         # 一键自检
@@ -418,10 +418,10 @@ certdiag/
 
 ```bash
 python -m unittest discover -s tests -v
-# Ran 315 tests ... OK
+# Ran 316 tests ... OK
 
 python tools/ui_selftest.py          # 界面 12 项 HTTP 自检
-python verify.py                     # 315 个测试 + 3 个真实场景
+python verify.py                     # 316 个测试 + 3 个真实场景
 ```
 
 测试固定的不变量：
@@ -436,7 +436,7 @@ python verify.py                     # 315 个测试 + 3 个真实场景
 | 场景 | 结果 |
 |---|---|
 | 正常签名的商业软件 | `valid`，链 3 跳，CRL 可达 |
-| 证书过期且时间戳绑定 + TSA 链通过 | `expired_with_timestamp_signature_ok`，置信度 high（全通过）/ medium（部分） |
+| 证书过期且时间戳绑定 + TSA 链通过 | `expired_with_timestamp_signature_ok`，置信度 medium（TSA 吊销未查；high 需等吊销检查） |
 | 证书过期但没有时间戳信息 | `expired_with_timestamp`，置信度 medium（推测） |
 | 系统组件（仅目录签名） | `catalog_only_trust`，附 `.cat` 路径与签名状态 |
 | OCSP 端点拒绝 GET | 标记 `inconclusive`，不影响总体结论 |
@@ -478,12 +478,12 @@ python -m certdiag app.exe --revoke=auto    # 推荐：先探路再决定要不�
 
 # cache（默认）—— 2.3 秒，本机缓存里已有该 CA 的 CRL，命中即给结论
 结论：✅ 有效 — 签名、证书链与吊销状态均已检查通过
-分类：valid_revocation_checked_ok  置信度：high
+分类：valid_revocation_checked_ok  置信度：medium
 吊销：已检查（正常）
 
 # auto —— 2.1 秒，先探测地址可达，再联网查
 结论：✅ 有效 — 签名、证书链与吊销状态均已检查通过
-分类：valid_revocation_checked_ok  置信度：high
+分类：valid_revocation_checked_ok  置信度：medium
 吊销：已检查（正常）
 ```
 
@@ -670,7 +670,7 @@ python -m certdiag "C:\Program Files\XX" --only invalid --json bad.json
 python verify.py --report env.md
 ```
 
-生成的报告包含 Python 版本、PowerShell 路径与版本、`Get-AuthenticodeSignature` / `Get-FileHash` 是否可用、代理状态、可选依赖情况，以及 315 个测试的结果——**CI 抓到的三个环境差异 bug，这份报告能一次性暴露**。
+生成的报告包含 Python 版本、PowerShell 路径与版本、`Get-AuthenticodeSignature` / `Get-FileHash` 是否可用、代理状态、可选依赖情况，以及 316 个测试的结果——**CI 抓到的三个环境差异 bug，这份报告能一次性暴露**。
 
 ## 批量保护与置信度门禁
 
@@ -693,7 +693,7 @@ min-confidence 不改结论，只改退出码。
 ```yaml
 - uses: actions/checkout@v4
 
-- uses: ihadimh/certdiag@v2.4.2
+- uses: ihadimh/certdiag@v2.4.3
   with:
     paths: dist
     fail-on: invalid

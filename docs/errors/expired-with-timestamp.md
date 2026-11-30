@@ -4,7 +4,7 @@
 
 **certdiag 会怎么判**
 
-- `expired_with_timestamp_signature_ok`：令牌签名 + messageImprint 绑定 + TSA 链/EKU 全通过 → **high**；
+- `expired_with_timestamp_signature_ok`：令牌签名 + messageImprint 绑定 + TSA 链/EKU 全通过 → **medium**（TSA 吊销未查；high 需等吊销检查）；
   只验到令牌签名 → **medium**
 - `timestamp_binding_mismatch`：messageImprint 与文件签名不符 → **low / unknown**
 - `expired_with_timestamp`：只看到时间戳，未验令牌，**medium**

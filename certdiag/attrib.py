@@ -480,7 +480,8 @@ def diagnose(inp: DiagInput) -> Diagnosis:
                         f"TSA：{ts.get('tsa_subject') or '未知'}",
                     ])
 
-            full = (imprint is True and tsa_ok)
+            # high 必须包含 TSA 吊销；当前链用 NoCheck，所以默认只能是 medium
+            full = (imprint is True and tsa_ok and ts.get("tsa_revocation_ok") is True)
             evidence_ts = [
                 f"时间戳令牌：验证通过（{ts.get('token_oid') or 'RFC3161'}）",
                 f"TSA：{ts.get('tsa_subject') or '未知'}",
@@ -499,7 +500,9 @@ def diagnose(inp: DiagInput) -> Diagnosis:
                 category="expired_with_timestamp_signature_ok",
                 verdict=VERDICT_VALID if st == "Valid" else VERDICT_UNKNOWN,
                 cause=("签名者证书已过期；时间戳令牌的签名有效，"
-                       "messageImprint 与 TSA 链/用途已验证" if full else
+                       "messageImprint、TSA 链/用途与 TSA 吊销均已验证" if full else
+                       "签名者证书已过期；时间戳令牌的签名有效，"
+                       "绑定/TSA 链已验但 TSA 吊销未查" if (imprint is True and tsa_ok) else
                        "签名者证书已过期；时间戳令牌的签名有效，"
                        "但 messageImprint / TSA 链与用途未完全验证"),
                 confidence="high" if full else "medium",
