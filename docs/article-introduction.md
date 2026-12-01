@@ -166,6 +166,10 @@ python -m certdiag C:\Downloads --no-probe -q
 
 # JSON 输出（schema 固定为 2）
 python -m certdiag app.exe --json report.json
+
+# 发布集验证：manifest 签名 + 每个文件的 SHA256 + 单文件归因
+python -m certdiag verify-manifest release\manifest.json `
+  --pubkey release.pub --root release
 ```
 
 ### 界面
@@ -179,6 +183,30 @@ python -m certdiag --ui
 ![界面](images/ui.png)
 
 *▲ 图 3：Web 界面（仅本机可访问）*
+
+### 发布集验证：签名有效 ≠ 这批文件是这次发布
+
+单文件签名回答的是“谁签过这个文件”；它回答不了：
+**少了一个 DLL、混进一个旧版本、目录里多了一个未授权 exe。**
+
+`verify-manifest` 补上这一层：
+
+```powershell
+python -m certdiag verify-manifest release\manifest.json `
+  --pubkey release.pub --root release `
+  --json manifest-report.json
+```
+
+它先验 manifest 的 minisign 签名（公钥由你自己 pin），再逐文件比 SHA256/size，
+最后对每个文件复用现有的 Authenticode 归因。结果会明确区分：
+
+- `match`：在清单里，哈希与签名都对得上
+- `missing` / `hash_mismatch`：发布不完整或被替换
+- `signer_mismatch`：签名者证书和清单里的 `publisher.sha256` 不一致
+- `extra`：目录里有清单外文件（默认只警告，`--strict-extra` 才失败）
+
+`--unsigned` 只验哈希，退出码 2：这是“未认证”，不是“文件坏”。
+完整格式和边界见 [MANIFEST.md](MANIFEST.md)。
 
 ---
 
@@ -212,8 +240,8 @@ python -m certdiag --ui
 
 | 不做 | 原因 |
 |---|---|
-| 不验时间戳的 messageImprint | 要完整 CMS 链校验，等于重写一套 |
-| 不验 TSA 证书的链与用途 | 同上；用 `signtool verify /pa /t` 更合适 |
+| 不验 TSA 吊销 | TSA 链用 NoCheck；最终用 `signtool verify /pa /t` |
+| 不验完整 `signtool` 策略 | 时间戳绑定/EKU/链已验，但吊销与平台策略未覆盖 |
 | 不验旧式 PKCS#9 countersignature | 老文件（如 DirectX）用这种机制，目前只记录存在 |
 | 不做目录签名的成员校验 | 依赖 Windows 自己的结果，只标注"未独立复核" |
 | 不覆盖已吊销场景 | 手上没有真实被吊销的证书样本 |
@@ -242,7 +270,7 @@ python -m certdiag --ui
 
 项目地址：**[github.com/ihadimh/certdiag](https://github.com/ihadimh/certdiag)**
 
-- 121 个单元测试，12 项界面自检
+- 333 个单元测试，13 项界面自检
 - 在 Windows 10 虚拟机和 Windows 11 上做过验收
 - 便携包自带运行时，不装 Python 也能跑
 - MIT 协议

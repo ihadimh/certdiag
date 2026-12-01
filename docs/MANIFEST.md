@@ -1,5 +1,8 @@
 # 发布清单验证（verify-manifest）
 
+> English: [MANIFEST](en/MANIFEST.md)
+
+
 > 这不是文件签名的替代，是补上 **“发布集”** 这一层。
 > Authenticode 回答“这个文件被谁签过”，manifest 回答“这个文件是不是这次发布的那一批”。
 

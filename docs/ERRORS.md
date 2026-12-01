@@ -1,5 +1,8 @@
 # 常见签名错误对照表
 
+> English: [ERRORS](en/ERRORS.md)
+
+
 先看 `certdiag` 的**分类**，再看 HRESULT。
 同一个错误码可能对应完全不同的原因——这正是本工具存在的理由。
 

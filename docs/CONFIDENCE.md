@@ -1,5 +1,8 @@
 # 置信度与边界
 
+> English: [CONFIDENCE](en/CONFIDENCE.md)
+
+
 这张表回答一个问题：**报告里的结论，到底能拿它做什么？**
 
 三值结论（`valid` / `invalid` / `unknown`）是"文件状态"；

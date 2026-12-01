@@ -1,5 +1,8 @@
 # 能力与边界
 
+> English: [CAPABILITIES](en/CAPABILITIES.md)
+
+
 这份文档只有一个目的：**让你在用它之前就知道它会在哪里错。**
 
 一句话定位：它把 Windows 对"这个文件的签名"的判断，拆成一条能看懂的证据链；

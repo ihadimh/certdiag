@@ -180,13 +180,14 @@ See [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md) and [docs/CAPABILITIES.md](docs
 
 ## Documentation
 
-The detailed docs are currently in Chinese; this page is the English overview.
+Selected high-value docs now have English translations; the rest are currently in Chinese.
 
-- [Capabilities and limits](docs/CAPABILITIES.md)
-- [Confidence and boundaries](docs/CONFIDENCE.md)
+- [Capabilities and limits](docs/en/CAPABILITIES.md)
+- [Confidence and boundaries](docs/en/CONFIDENCE.md)
+- [English docs index](docs/en/README.md)
 - [Known issues](docs/KNOWN_ISSUES.md)
-- [Error catalog](docs/ERRORS.md)
-- [Manifest verification](docs/MANIFEST.md)
+- [Error catalog](docs/en/ERRORS.md)
+- [Manifest verification](docs/en/MANIFEST.md)
 - [GitHub Action](docs/GITHUB_ACTION.md)
 - [Release signing](docs/RELEASE_SIGNING.md)
 - [Benchmark corpus](docs/BENCHMARK.md)
