@@ -50,7 +50,8 @@ class TestCatalogStatusMatters(unittest.TestCase):
     def _diag(self, status):
         return diagnose(DiagInput(
             status="Valid", hresult=0x800B0100,
-            catalog={"found": True, "signature_status": status, "path": r"C:\x.cat"}))
+            catalog={"found": True, "signature_status": status, "path": r"C:\x.cat",
+                                 "member_verified": True}))
 
     def test_valid_catalog_is_trust(self):
         d = self._diag("Valid")
@@ -201,7 +202,8 @@ class TestConflictingHresult(unittest.TestCase):
         # 0x800B0100 是目录签名场景的正常返回，不能被降级
         d = diagnose(DiagInput(status="Valid", hresult=0x800B0100,
                                catalog={"found": True, "signature_status": "Valid",
-                                        "path": r"C:\x.cat"}))
+                                        "path": r"C:\x.cat",
+                                        "member_verified": True}))
         self.assertEqual(d.category, "catalog_only_trust")
 
 

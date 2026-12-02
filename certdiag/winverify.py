@@ -39,6 +39,7 @@ WTD_UI_NONE = 2
 WTD_REVOKE_NONE = 0
 WTD_REVOKE_WHOLECHAIN = 1
 WTD_CHOICE_FILE = 1
+WTD_CHOICE_CATALOG = 2
 WTD_STATEACTION_VERIFY = 1
 WTD_STATEACTION_CLOSE = 2
 WTD_REVOCATION_CHECK_NONE = 0x00000010
@@ -63,6 +64,21 @@ class WINTRUST_FILE_INFO(ctypes.Structure):
                 ("pcwszFilePath", wintypes.LPCWSTR),
                 ("hFile", wintypes.HANDLE),
                 ("pgKnownSubject", ctypes.POINTER(GUID))]
+
+
+class WINTRUST_CATALOG_INFO(ctypes.Structure):
+    _fields_ = [
+        ("cbStruct", wintypes.DWORD),
+        ("dwCatalogVersion", wintypes.DWORD),
+        ("pcwszCatalogFilePath", wintypes.LPCWSTR),
+        ("pcwszMemberTag", wintypes.LPCWSTR),
+        ("pcwszMemberFilePath", wintypes.LPCWSTR),
+        ("hMemberFile", wintypes.HANDLE),
+        ("pbCalculatedFileHash", ctypes.POINTER(ctypes.c_ubyte)),
+        ("cbCalculatedFileHash", wintypes.DWORD),
+        ("pcCatalogContext", ctypes.c_void_p),
+        ("hCatAdmin", wintypes.HANDLE),
+    ]
 
 
 class WINTRUST_DATA(ctypes.Structure):
@@ -114,6 +130,55 @@ class VerifyResult(dict):
     @property
     def ok(self) -> bool:
         return self.get("hresult") == 0
+
+
+def verify_catalog(path: str, catalog_path: str, member_tag: str) -> VerifyResult:
+    """用 WINTRUST_CATALOG_INFO 校验文件确实是该 .cat 的成员。
+
+    注意：不要把 pbCalculatedFileHash 填进去。Windows 对 catalog 的
+    member hash 有自己的计算/编码语义；传自定义 hash 会得到
+    TRUST_E_NOSIGNATURE。留空让 WinVerifyTrust 自己算。
+    不联网、不查吊销；只回答“目录成员语义是否成立”。
+    """
+    _load()
+    result = VerifyResult(hresult=None, hex=None, name=None, desc=None, error=None)
+    cat = WINTRUST_CATALOG_INFO()
+    cat.cbStruct = ctypes.sizeof(WINTRUST_CATALOG_INFO)
+    cat.dwCatalogVersion = 0
+    cat.pcwszCatalogFilePath = str(catalog_path)
+    cat.pcwszMemberTag = str(member_tag)
+    cat.pcwszMemberFilePath = str(path)
+    cat.hMemberFile = None
+    cat.pbCalculatedFileHash = None
+    cat.cbCalculatedFileHash = 0
+    cat.pcCatalogContext = None
+    cat.hCatAdmin = None
+
+    data = WINTRUST_DATA()
+    data.cbStruct = ctypes.sizeof(WINTRUST_DATA)
+    data.dwUIChoice = WTD_UI_NONE
+    data.fdwRevocationChecks = WTD_REVOKE_NONE
+    data.dwUnionChoice = WTD_CHOICE_CATALOG
+    data.pUnion = ctypes.cast(ctypes.pointer(cat), ctypes.c_void_p)
+    data.dwStateAction = WTD_STATEACTION_VERIFY
+    data.dwProvFlags = WTD_REVOCATION_CHECK_NONE
+    try:
+        ret = _wintrust.WinVerifyTrust(
+            None, ctypes.byref(WINTRUST_ACTION_GENERIC_VERIFY_V2), ctypes.byref(data))
+        hresult = int(ret) & 0xFFFFFFFF
+        name, desc = CODES.get(hresult, ("UNKNOWN", "本工具未收录该错误码"))
+        result.update(hresult=hresult, hex=f"0x{hresult:08X}",
+                      name=name, desc=desc)
+    except Exception as e:  # noqa: BLE001
+        result["error"] = f"{type(e).__name__}: {e}"
+    finally:
+        try:
+            data.dwStateAction = WTD_STATEACTION_CLOSE
+            _wintrust.WinVerifyTrust(
+                None, ctypes.byref(WINTRUST_ACTION_GENERIC_VERIFY_V2), ctypes.byref(data))
+        except Exception:  # noqa: BLE001
+            pass
+    return result
 
 
 def verify(path: str, offline: bool = False, revoke: str = "off") -> VerifyResult:

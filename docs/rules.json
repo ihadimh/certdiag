@@ -57,6 +57,13 @@
       "action": "无需处理；可查看 .cat 路径核对"
     },
     {
+      "id": "catalog_member_unverified",
+      "verdict": "unknown",
+      "title": "目录成员校验未通过",
+      "when": "哈希命中 .cat 且 .cat 签名有效，但 WinVerifyTrust 的目录成员语义不成立",
+      "action": "用 signtool verify /pa <目录文件> 复核；不要把“找到 .cat”当成覆盖"
+    },
+    {
       "id": "catalog_unverified",
       "verdict": "unknown",
       "title": "目录签名无法验证",

@@ -139,7 +139,8 @@ class TestCatalog(unittest.TestCase):
     def test_catalog_signed_is_valid_not_no_signature(self):
         d = diagnose(DiagInput(status="NotSigned", catalog={
             "found": True, "path": r"C:\Windows\System32\CatRoot\x.cat",
-            "signature_status": "Valid", "signer": "CN=Microsoft Windows"}))
+            "signature_status": "Valid", "signer": "CN=Microsoft Windows",
+                "member_verified": True}))
         self.assertEqual(d.category, "catalog_signed")
         self.assertEqual(d.verdict, "valid")
 
@@ -177,7 +178,8 @@ class TestHresultAndCatalogTrust(unittest.TestCase):
     def test_catalog_only_trust(self):
         d = diagnose(DiagInput(
             status="Valid", hresult=0x800B0100,
-            catalog={"found": True, "path": "x.cat", "signature_status": "Valid"}))
+            catalog={"found": True, "path": "x.cat", "signature_status": "Valid",
+                     "member_verified": True}))
         self.assertEqual(d.category, "catalog_only_trust")
         self.assertEqual(d.verdict, "valid")
         self.assertIn("目录签名", d.cause)
@@ -322,7 +324,8 @@ class TestCollectFailed(unittest.TestCase):
 class TestDualSignature(unittest.TestCase):
     """嵌入式签名与目录签名同时存在时的仲裁。"""
 
-    CAT_OK = {"found": True, "signature_status": "Valid", "path": "C:/x/a.cat"}
+    CAT_OK = {"found": True, "signature_status": "Valid",
+              "path": "C:/x/a.cat", "member_verified": True}
     CAT_BAD = {"found": True, "signature_status": "HashMismatch", "path": "C:/x/a.cat"}
 
     def _diag(self, status, hresult, catalog):

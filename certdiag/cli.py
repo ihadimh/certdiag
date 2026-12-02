@@ -143,6 +143,11 @@ def _catalog_info(path: Path) -> dict:
         "signature_message": cat_sig.get("status_message"),
         "signer": signer,
         "signature_error": cat_sig.get("error"),
+        "member_verified": cat.get("member_verified"),
+        "member_hresult": cat.get("member_hresult"),
+        "member_name": cat.get("member_name"),
+        "member_desc": cat.get("member_desc"),
+        "member_error": cat.get("member_error"),
     }
 
 

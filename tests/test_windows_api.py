@@ -46,6 +46,26 @@ class TestCatalogApi(unittest.TestCase):
         self.assertTrue(r.get("catalog_path"), f"未找到目录签名：{r.get('error')}")
         self.assertIn("catroot", r["catalog_path"].lower())
         self.assertIn(r.get("hash_alg"), ("SHA1", "SHA256"))
+        self.assertTrue(r.get("member_verified"), f"目录成员校验失败：{r.get('member_name')}")
+        self.assertEqual(r.get("member_hresult"), 0)
+
+    def test_catalog_member_denies_non_member(self):
+        import tempfile
+
+        from certdiag.catalog import find_catalog
+        from certdiag.winverify import verify_catalog
+
+        r = find_catalog(str(CMD))
+        self.assertTrue(r.get("catalog_path"))
+        with tempfile.NamedTemporaryFile(suffix=".exe", delete=False) as fh:
+            fh.write(b"MZ" + b"\0" * 128)
+            path = fh.name
+        try:
+            m = verify_catalog(path, r["catalog_path"], r["member_tag"])
+            self.assertIsInstance(m.get("hresult"), int)
+            self.assertNotEqual(m.get("hresult"), 0)
+        finally:
+            Path(path).unlink(missing_ok=True)
 
     def test_unsigned_temp_file_has_no_catalog(self):
         import tempfile

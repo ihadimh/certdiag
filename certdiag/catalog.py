@@ -167,7 +167,10 @@ def find_catalog(path: str | os.PathLike) -> CatalogResult:
     """查找覆盖该文件的 .cat。找不到时 found=False，不抛异常。"""
     p = str(Path(path))
     result = CatalogResult(catalog_path=None, member_tag=None,
-                           hash_alg=None, error=None)
+                           hash_alg=None, error=None,
+                           member_verified=None, member_hresult=None,
+                           member_name=None, member_desc=None,
+                           member_error=None)
     if not os.path.isfile(p):
         result["error"] = "文件不存在"
         return result
@@ -202,6 +205,19 @@ def find_catalog(path: str | os.PathLike) -> CatalogResult:
             result["catalog_path"] = info.wszCatalogFile
             result["member_tag"] = digest.hex().upper()
             result["hash_alg"] = alg or "SHA1"
+            # 完整目录成员语义：让 WinVerifyTrust 用 WINTRUST_CATALOG_INFO 判断，
+            # 而不是只信“哈希命中 .cat + .cat 自身签名”。
+            try:
+                from .winverify import verify_catalog
+                member = verify_catalog(p, result["catalog_path"], result["member_tag"])
+                result["member_verified"] = (member.get("hresult") == 0)
+                result["member_hresult"] = member.get("hresult")
+                result["member_name"] = member.get("name")
+                result["member_desc"] = member.get("desc")
+                result["member_error"] = member.get("error")
+            except Exception as e:  # noqa: BLE001
+                result["member_verified"] = None
+                result["member_error"] = f"{type(e).__name__}: {e}"
     except OSError as e:
         result["error"] = str(e)
     finally:

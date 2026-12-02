@@ -284,16 +284,28 @@ def diagnose(inp: DiagInput) -> Diagnosis:
         status = cat.get("signature_status")
         cat_ev = evidence + [f"目录签名状态：{status}",
                              f"目录文件：{cat.get('path')}"]
+        member_ok = cat.get("member_verified") is True
+        member_detail = (f"目录成员校验：{'通过' if member_ok else '未通过'}"
+                         f"（0x{int(cat.get('member_hresult') or 0):08X}）")
         # 关键：found 只说明"目录库里有条哈希对上了"，不代表这条 .cat 的签名可信。
-        # 必须看 .cat 自身的签名状态，否则等于把"找到"当成"可信"。
-        if status == "Valid":
+        # 还必须让 WinVerifyTrust 用 WINTRUST_CATALOG_INFO 确认成员语义。
+        if status == "Valid" and member_ok:
             return Diagnosis(
                 category="catalog_only_trust", verdict=VERDICT_VALID,
-                cause="文件自身没有嵌入式签名，由有效的目录签名（catalog）覆盖",
+                cause="文件自身没有嵌入式签名，由有效的目录签名（catalog）覆盖（成员校验通过）",
                 confidence="high",
                 advice=["这是系统组件的常见形态，不需要处理",
                         "如需核对，可查看报告中的目录签名路径"],
-                evidence=cat_ev)
+                evidence=cat_ev + [member_detail])
+        if status == "Valid" and not member_ok:
+            return Diagnosis(
+                category="catalog_member_unverified", verdict=VERDICT_UNKNOWN,
+                cause=f"目录签名自身有效，但 WinVerifyTrust 目录成员校验未通过（{cat.get('member_name') or '未知'}）",
+                confidence="medium",
+                advice=["用 signtool verify /pa <目录文件> 复核",
+                        "不要仅凭“找到了 .cat”就认为文件被目录签名覆盖"],
+                evidence=cat_ev + [member_detail,
+                                   f"目录成员错误：{cat.get('member_desc') or cat.get('member_error') or '未知'}"])
         if status in ("HashMismatch",):
             return Diagnosis(
                 category="catalog_hash_mismatch", verdict=VERDICT_INVALID,
@@ -318,14 +330,26 @@ def diagnose(inp: DiagInput) -> Diagnosis:
             cat_path = cat.get("path") or ""
             cat_signer = cat.get("signer") or ""
             base_ev = evidence + [f"目录文件：{cat_path}", f"目录签名状态：{sig_status or '未知'}"]
-            if sig_status == "Valid":
+            member_ok = cat.get("member_verified") is True
+            member_detail = (f"目录成员校验：{'通过' if member_ok else '未通过'}"
+                             f"（0x{int(cat.get('member_hresult') or 0):08X}）")
+            if sig_status == "Valid" and member_ok:
                 return Diagnosis(
                     category="catalog_signed", verdict=VERDICT_VALID,
-                    cause="文件本身无嵌入式签名，但由有效的目录签名（catalog）覆盖",
+                    cause="文件本身无嵌入式签名，但由有效的目录签名（catalog）覆盖（成员校验通过）",
                     confidence="high",
                     advice=["这是系统文件的正常形态，不是「未签名」",
                             "如需核对签名者，查看报告中的目录签名信息"],
-                    evidence=base_ev + ([f"签名者：{cat_signer}"] if cat_signer else []))
+                    evidence=base_ev + [member_detail] + ([f"签名者：{cat_signer}"] if cat_signer else []))
+            if sig_status == "Valid" and not member_ok:
+                return Diagnosis(
+                    category="catalog_member_unverified", verdict=VERDICT_UNKNOWN,
+                    cause=f"目录签名自身有效，但 WinVerifyTrust 目录成员校验未通过（{cat.get('member_name') or '未知'}）",
+                    confidence="medium",
+                    advice=["用 signtool verify /pa <目录文件> 复核",
+                            "不要仅凭“找到了 .cat”就认为文件被目录签名覆盖"],
+                    evidence=base_ev + [member_detail,
+                                       f"目录成员错误：{cat.get('member_desc') or cat.get('member_error') or '未知'}"] )
             if sig_status in ("HashMismatch",):
                 return Diagnosis(
                     category="catalog_hash_mismatch", verdict=VERDICT_INVALID,

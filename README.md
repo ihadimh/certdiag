@@ -183,9 +183,9 @@ certdiag --version
 ```
 文件：C:\Windows\System32\cmd.exe
 状态：Valid（Signature verified.）
-结论：✅ 有效 — 文件自身没有嵌入式签名，有效性来自目录签名（catalog）
-分类：catalog_only_trust  置信度：medium
-目录签名：Microsoft-Windows-Client-Desktop-Required-Package0511~...~10.0.22621.2506.cat（Valid）
+结论：✅ 有效 — 文件自身没有嵌入式签名，由有效的目录签名（catalog）覆盖（成员校验通过）
+分类：catalog_only_trust  置信度：high
+目录签名：Microsoft-Windows-Client-Desktop-Required-Package0511~...~10.0.22621.2506.cat（Valid，WinVerifyTrust 成员校验 S_OK）
 ```
 
 商业软件（嵌入签名 + 吊销地址可达）：
@@ -233,7 +233,7 @@ Markdown 报告包含：结论、签名信息（含 WinVerifyTrust 的精确 HRE
 
 ```python
 # status == Valid + WinVerifyTrust 说 NOSIGNATURE + 找到 .cat
-→ catalog_only_trust  "文件自身没有嵌入式签名，有效性来自目录签名"
+→ catalog_only_trust  "文件自身没有嵌入式签名，且 WINTRUST_CATALOG_INFO 成员校验通过"
 ```
 
 同时严格限制 HRESULT 的"一票否决"范围——只有 `CERT_E_REVOKED`、`TRUST_E_EXPLICIT_DISTRUST`、`TRUST_E_BAD_DIGEST` 这三种码能单独定性，其余只作为证据记录，避免 NOSIGNATURE 误伤目录签名文件。
@@ -416,7 +416,7 @@ certdiag/
 ├── certdiag/
 │   ├── collect.py    # 采集入口：worker 优先，subprocess 兜底
 │   ├── psworker.py   # 常驻 PowerShell 进程（JSON 行协议）
-│   ├── catalog.py    # 目录签名：反查 .cat 并验证其签名
+│   ├── catalog.py    # 目录签名：反查 .cat、验其签名、WINTRUST_CATALOG_INFO 成员校验
 │   ├── winverify.py  # WinVerifyTrust / HRESULT 映射
 │   ├── timestamp.py  # 时间戳令牌校验（SignedCms）
 │   ├── probe.py      # CRL/OCSP 探测（DNS/TCP/HTTP，走系统代理）
@@ -425,7 +425,7 @@ certdiag/
 │   ├── report.py     # JSON / Markdown / 终端
 │   ├── ui.py         # 本地 Web 界面（http.server + 单页）
 │   └── cli.py        # 命令行
-├── tests/                # 337 个用例（含 Windows API 集成测试）
+├── tests/                # 338 个用例（含 Windows API 集成测试）
 ├── samples/          # 样本生成脚本（有效 / 篡改）
 ├── docs/             # 截图 + rules.json + 技术文章
 ├── verify.py         # 一键自检
@@ -448,10 +448,10 @@ certdiag/
 
 ```bash
 python -m unittest discover -s tests -v
-# Ran 337 tests ... OK
+# Ran 338 tests ... OK
 
 python tools/ui_selftest.py          # 界面 12 项 HTTP 自检
-python verify.py                     # 337 个测试 + 3 个真实场景
+python verify.py                     # 338 个测试 + 3 个真实场景
 ```
 
 测试固定的不变量：
@@ -700,7 +700,7 @@ python -m certdiag "C:\Program Files\XX" --only invalid --json bad.json
 python verify.py --report env.md
 ```
 
-生成的报告包含 Python 版本、PowerShell 路径与版本、`Get-AuthenticodeSignature` / `Get-FileHash` 是否可用、代理状态、可选依赖情况，以及 337 个测试的结果——**CI 抓到的三个环境差异 bug，这份报告能一次性暴露**。
+生成的报告包含 Python 版本、PowerShell 路径与版本、`Get-AuthenticodeSignature` / `Get-FileHash` 是否可用、代理状态、可选依赖情况，以及 338 个测试的结果——**CI 抓到的三个环境差异 bug，这份报告能一次性暴露**。
 
 ## 发布清单验证：`verify-manifest`
 
@@ -742,7 +742,7 @@ min-confidence 不改结论，只改退出码。
 ```yaml
 - uses: actions/checkout@v4
 
-- uses: ihadimh/certdiag@v2.6.0
+- uses: ihadimh/certdiag@v2.7.0
   with:
     paths: dist
     fail-on: invalid
