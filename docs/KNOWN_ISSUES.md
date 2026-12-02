@@ -7,11 +7,14 @@
 
 ## P1
 
-### 1. 「已吊销」结论从未被真实数据验证
-`revoked` 分支只在单元测试里用构造输入跑过。手上没有一张确定被吊销的代码签名证书样本。
+### 1. 「已吊销」结论没有公共 CA 真实样本验证
+`revoked` 分支已经在本地合成 CA + CRL 上跑通（见 [REVOKED_TEST.md](REVOKED_TEST.md)）：
+`category=revoked`、`invalid`、`high`、exit 1，`--revoke=off` 对照为 `valid_revocation_unchecked`。
+但这仍不是公共 CA 的真实吊销样本，真实网络/CA 行为未验证。
 
-**影响**：真遇到被吊销的文件，不确定能否正确触发。
-**怎么补**：找一张已知吊销的证书签的 exe；或导出签名者证书后用 `certutil -verify -urlfetch <证书.cer>` 对比链与吊销结果。
+**影响**：合成路径可信，但公共 CA 的 CRL/OCSP 组合仍可能暴露新问题。
+**怎么补**：优先找**合法厂商的旧安装包**（证书后来被吊销），在隔离 VM 里只读验证；
+或使用合成协议做回归；不要为了一个测试样本引入恶意软件。
 
 ### 2. `NotTimeValid` 不区分是哪一级证书的时间问题
 现在只要链上有 `NotTimeValid` 或签名者证书 `NotAfter` 过期，就按"签名者证书过期"处理。
