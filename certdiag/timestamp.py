@@ -150,7 +150,8 @@ def _powershell() -> str:
     raise DependencyError("未找到 PowerShell")
 
 
-def verify(path: str | os.PathLike, timeout: float = 30.0) -> TimestampResult:
+def verify(path: str | os.PathLike, timeout: float = 30.0,
+           check_revocation: bool = False) -> TimestampResult:
     p = str(Path(path))
     result = TimestampResult(has_signature=False, signature_ok=False,
                              has_token=False, token_ok=False, error=None)
@@ -162,7 +163,7 @@ def verify(path: str | os.PathLike, timeout: float = 30.0) -> TimestampResult:
     try:
         from .collect import timestamp_via_worker
 
-        data = timestamp_via_worker(p, timeout=timeout)
+        data = timestamp_via_worker(p, timeout=timeout, check_revocation=check_revocation)
         if isinstance(data, dict):
             result.update({k: v for k, v in data.items() if k != "path"})
             return _enrich(result)
@@ -193,7 +194,7 @@ def verify(path: str | os.PathLike, timeout: float = 30.0) -> TimestampResult:
             fh.write(PS_SCRIPT)
         proc = subprocess.run(
             [ps, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
-             "-File", script, "-Path", p],
+             "-File", script, "-Path", p] + (["-CheckRevocation"] if check_revocation else []),
             capture_output=True, text=True, encoding="utf-8", errors="replace",
             timeout=timeout, **hidden_kwargs())
         line = (proc.stdout or "").strip().splitlines()

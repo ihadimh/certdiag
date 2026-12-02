@@ -15,7 +15,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: 签名归因
-        uses: ihadimh/certdiag@v2.5.1
+        uses: ihadimh/certdiag@v2.6.0
         with:
           paths: dist
           fail-on: invalid

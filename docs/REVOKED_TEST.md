@@ -255,3 +255,24 @@ certutil -delstore Root "Certdiag Test Root"
 | `--revoke=off` 不会误报 revoked | 真实恶意样本的签名行为 |
 | 退出码 1 / high 置信度 | TSA 吊销（仍单独待办） |
 | Windows API + 本地 CRL 的集成路径 | 生产环境所有网络/代理组合 |
+
+## 10. 外部样本自动测试入口
+
+拿到一个**已授权**的真实样本后，不需要改代码，设置两个环境变量即可：
+
+```powershell
+$env:CERTDIAG_REVOKED_SAMPLE = "C:\analysis\samples\sample.exe"
+$env:CERTDIAG_REVOKED_SAMPLE_SHA256 = "<页面上的 64 位 hex>"
+python -m unittest tests.test_revoked_external -v
+```
+
+规则：
+
+- 两个变量都必须提供，否则测试默认 skip
+- 测试先核对 SHA256，不一致直接失败，不进入诊断
+- 只调用 `diagnose_one(..., revoke_mode="online")`，不执行样本
+- 不下载、不联网获取样本；不把样本放进仓库/CI
+- 验证通过后，把来源、SHA256、日期、期望分类补到
+  `tests/fixtures/revoked_samples.json` 的 `samples` 数组（只写元数据）
+
+这个入口用于公共 CA 真实样本；本地的合成 CA/CRL 流程（第 1–7 节）用于无样本时回归。

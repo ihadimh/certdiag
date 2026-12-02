@@ -73,7 +73,7 @@ class TestAttribution(unittest.TestCase):
 
     def test_full_verification_is_high(self):
         d = self._diag(imprint_ok=True, tsa_chain_ok=True, tsa_eku_ok=True,
-                       tsa_revocation_ok=True)
+                       tsa_revocation_checked=True, tsa_revocation_ok=True)
         self.assertEqual(d.category, "expired_with_timestamp_signature_ok")
         self.assertEqual(d.confidence, "high")
 
@@ -81,7 +81,14 @@ class TestAttribution(unittest.TestCase):
         d = self._diag(imprint_ok=True, tsa_chain_ok=True, tsa_eku_ok=True)
         self.assertEqual(d.category, "expired_with_timestamp_signature_ok")
         self.assertEqual(d.confidence, "medium")
-        self.assertIn("TSA 吊销", d.cause)
+
+    def test_tsa_revoked_is_unknown(self):
+        d = self._diag(imprint_ok=True, tsa_chain_ok=False, tsa_eku_ok=True,
+                       tsa_revocation_checked=True, tsa_revocation_ok=False,
+                       tsa_revocation_status="Revoked:The certificate is revoked.")
+        self.assertEqual(d.category, "timestamp_tsa_revoked")
+        self.assertEqual(d.verdict, "unknown")
+        self.assertEqual(d.confidence, "medium")
 
     def test_binding_mismatch_is_unknown_low(self):
         d = self._diag(imprint_ok=False, tsa_chain_ok=True, tsa_eku_ok=True)

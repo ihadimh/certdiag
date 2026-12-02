@@ -46,6 +46,8 @@ def _parser() -> argparse.ArgumentParser:
                     help="透传给单文件诊断（默认 off，保证可复现）")
     ap.add_argument("--catalog", action="store_true", help="透传给单文件诊断")
     ap.add_argument("--timestamp", action="store_true", help="透传给单文件诊断")
+    ap.add_argument("--tsa-revoke", action="store_true",
+                    help="时间戳解析时同时检查 TSA 证书吊销（联网、较慢）")
     ap.add_argument("--allow-private", action="store_true", help="透传给单文件诊断")
     ap.add_argument("--timeout", type=float, default=5.0, help="单文件诊断超时秒数")
     ap.add_argument("--revoke-timeout", type=float, default=5.0, help="吊销查询超时秒数")
@@ -78,6 +80,7 @@ def _diagnose(path: Path, args) -> dict:
         strict=False,
         trace=args.trace,
         revoke_timeout=args.revoke_timeout,
+        tsa_revoke=args.tsa_revoke,
     )
 
 

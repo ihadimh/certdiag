@@ -247,28 +247,31 @@ Markdown 报告包含：结论、签名信息（含 WinVerifyTrust 的精确 HRE
 3. 解析令牌的 TSTInfo，取 `messageImprint`（哈希算法 + 摘要），
    对**文件签名值**重算哈希并比对——这是"令牌确实对应这个文件"的绑定
 4. 取 TSA 证书：检查 EKU 是否含时间戳用途（`1.3.6.1.5.5.7.3.8`，兼容 Microsoft OID），
-   并以 TSTInfo 的 `genTime` 为验证时刻构建 `X509Chain`（`RevocationMode=NoCheck`）
-
-全部通过时给 **high**：
+   并以 TSTInfo 的 `genTime` 为验证时刻构建 `X509Chain`
+   - 默认 `RevocationMode=NoCheck`：只验链/用途，**不查 TSA 吊销** → medium
+   - 加 `--tsa-revoke`：`RevocationMode=Online`，链/用途/**吊销**都通过 → high
 
 ```
-结论：✅ 有效 — 签名者证书已过期；时间戳令牌的签名有效，messageImprint 与 TSA 链/用途已验证
-分类：expired_with_timestamp_signature_ok  置信度：medium
-未验证：TSA 吊销状态；…
+# 默认：medium（TSA 吊销未查）
+certdiag app.exe --revoke=off
+
+# 完整：high（TSA 链/用途/吊销都检查）
+certdiag app.exe --revoke=off --tsa-revoke
 ```
 
 只验到令牌签名时仍是 medium；绑定不符会单独分类：
 
 | 情况 | 分类 | 置信度 |
 |---|---|---|
-| 令牌验签 + 绑定 + TSA 链/EKU 全通过 | `expired_with_timestamp_signature_ok` | medium（TSA 吊销未查） |
+| 令牌验签 + 绑定 + TSA 链/EKU + **TSA 吊销**全通过（`--tsa-revoke`） | `expired_with_timestamp_signature_ok` | high |
+| 令牌验签 + 绑定 + TSA 链/EKU，但未查 TSA 吊销 | `expired_with_timestamp_signature_ok` | medium |
 | 令牌验签通过，但绑定/链未验证 | `expired_with_timestamp_signature_ok` | medium |
 | `messageImprint` 与文件签名不匹配 | `timestamp_binding_mismatch` | low（unknown） |
 | 有令牌但验签失败 | `expired_with_broken_timestamp` | medium（unknown） |
 | 只有"有时间戳"标记 | `expired_with_timestamp` | medium（推测） |
 
-**仍未做**：TSA 证书的吊销检查（链用 `NoCheck`）；`signtool verify /pa /t` 仍是最终裁决。
-耗时约 350 ms/文件（多一次链构建）；只在证书过期时跑，`--timestamp` 可强制开启。
+**默认不查 TSA 吊销**；加 `--tsa-revoke` 才做在线吊销检查，耗时和网络依赖都会增加。
+`signtool verify /pa /t` 仍是最终裁决。只在证书过期时跑，`--timestamp` 可强制开启。
 
 ## 性能
 
@@ -422,7 +425,7 @@ certdiag/
 │   ├── report.py     # JSON / Markdown / 终端
 │   ├── ui.py         # 本地 Web 界面（http.server + 单页）
 │   └── cli.py        # 命令行
-├── tests/                # 333 个用例（含 Windows API 集成测试）
+├── tests/                # 337 个用例（含 Windows API 集成测试）
 ├── samples/          # 样本生成脚本（有效 / 篡改）
 ├── docs/             # 截图 + rules.json + 技术文章
 ├── verify.py         # 一键自检
@@ -445,10 +448,10 @@ certdiag/
 
 ```bash
 python -m unittest discover -s tests -v
-# Ran 333 tests ... OK
+# Ran 337 tests ... OK
 
 python tools/ui_selftest.py          # 界面 12 项 HTTP 自检
-python verify.py                     # 333 个测试 + 3 个真实场景
+python verify.py                     # 337 个测试 + 3 个真实场景
 ```
 
 测试固定的不变量：
@@ -463,7 +466,7 @@ python verify.py                     # 333 个测试 + 3 个真实场景
 | 场景 | 结果 |
 |---|---|
 | 正常签名的商业软件 | `valid`，链 3 跳，CRL 可达 |
-| 证书过期且时间戳绑定 + TSA 链通过 | `expired_with_timestamp_signature_ok`，置信度 medium（TSA 吊销未查；high 需等吊销检查） |
+| 证书过期且时间戳绑定 + TSA 链通过 | `expired_with_timestamp_signature_ok`，默认 medium；加 `--tsa-revoke` 且吊销通过后 high |
 | 证书过期但没有时间戳信息 | `expired_with_timestamp`，置信度 medium（推测） |
 | 系统组件（仅目录签名） | `catalog_only_trust`，附 `.cat` 路径与签名状态 |
 | OCSP 端点拒绝 GET | 标记 `inconclusive`，不影响总体结论 |
@@ -697,7 +700,7 @@ python -m certdiag "C:\Program Files\XX" --only invalid --json bad.json
 python verify.py --report env.md
 ```
 
-生成的报告包含 Python 版本、PowerShell 路径与版本、`Get-AuthenticodeSignature` / `Get-FileHash` 是否可用、代理状态、可选依赖情况，以及 333 个测试的结果——**CI 抓到的三个环境差异 bug，这份报告能一次性暴露**。
+生成的报告包含 Python 版本、PowerShell 路径与版本、`Get-AuthenticodeSignature` / `Get-FileHash` 是否可用、代理状态、可选依赖情况，以及 337 个测试的结果——**CI 抓到的三个环境差异 bug，这份报告能一次性暴露**。
 
 ## 发布清单验证：`verify-manifest`
 
@@ -739,7 +742,7 @@ min-confidence 不改结论，只改退出码。
 ```yaml
 - uses: actions/checkout@v4
 
-- uses: ihadimh/certdiag@v2.5.1
+- uses: ihadimh/certdiag@v2.6.0
   with:
     paths: dist
     fail-on: invalid
@@ -826,7 +829,7 @@ python verify.py
 | 限制 | 影响 | 计划 |
 |---|---|---|
 | 目录签名只做"查找 + 验证 .cat 自身签名" | 未做 `WinVerifyTrust` 的完整目录校验 | v3 补 `WINTRUST_CATALOG_INFO` |
-| 时间戳已验绑定与 TSA 链/EKU | 未查 TSA 吊销（链用 NoCheck） | v3 补 TSA 吊销 |
+| 时间戳已验绑定与 TSA 链/EKU | 默认不查 TSA 吊销；`--tsa-revoke` 可选做在线检查 | 可选（非默认） |
 | 不验证 OCSP 响应签名 | 只判断可达性 | v3 用 `cryptography` 做 ASN.1 校验 |
 | 代理只读环境变量与 IE 设置 | 不解析 PAC 脚本，PAC 环境仍可能误判 | v3 支持 PAC |
 | 多签名只绑定一个时间戳 | 所有签名者都验签，但报告只展示一个 token/TSA | 见 KNOWN_ISSUES #22 |

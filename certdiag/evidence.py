@@ -175,7 +175,8 @@ def not_checked(collected: dict, *, timestamp: dict | None = None,
             out.append("时间戳绑定（messageImprint）")
         if not (ts.get("tsa_chain_ok") is True and ts.get("tsa_eku_ok") is True):
             out.append("TSA 链与用途（EKU / 链时效）")
-        out.append("TSA 吊销状态")
+        if ts.get("tsa_revocation_checked") is not True:
+            out.append("TSA 吊销状态")
 
     try:
         signer_count = int(collected.get("signer_count") or 1)

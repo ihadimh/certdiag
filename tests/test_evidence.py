@@ -126,3 +126,13 @@ class TestUncheckedRevocationCount(unittest.TestCase):
             {"diagnosis": {}},
         ]
         self.assertEqual(count_unchecked_revocation(reports), 1)
+
+
+class TestTsaRevocationNotice(unittest.TestCase):
+    def test_checked_tsa_revocation_not_listed(self):
+        from certdiag.evidence import not_checked
+        out = not_checked({"path": "x.exe", "pe": {"is_pe": True}},
+                          timestamp={"has_signature": True, "token_ok": True,
+                                     "imprint_ok": True, "tsa_chain_ok": True,
+                                     "tsa_eku_ok": True, "tsa_revocation_checked": True})
+        self.assertNotIn("TSA 吊销状态", out)

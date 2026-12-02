@@ -4,7 +4,7 @@
 
 **certdiag 会怎么判**
 
-- `expired_with_timestamp_signature_ok`：令牌签名 + messageImprint 绑定 + TSA 链/EKU 全通过 → **medium**（TSA 吊销未查；high 需等吊销检查）；
+- `expired_with_timestamp_signature_ok`：令牌签名 + messageImprint 绑定 + TSA 链/EKU 全通过 → **medium**；加 `--tsa-revoke` 且 TSA 吊销通过 → **high**；
   只验到令牌签名 → **medium**
 - `timestamp_binding_mismatch`：messageImprint 与文件签名不符 → **low / unknown**
 - `expired_with_timestamp`：只看到时间戳，未验令牌，**medium**
@@ -12,7 +12,7 @@
 
 **它没证明什么**
 
-- TSA 证书是否被吊销（链用 NoCheck）
+- 默认不查 TSA 吊销（链用 NoCheck）；`--tsa-revoke` 才查
 - 完整 `signtool /pa /t` 的所有策略检查
 
 **下一步**

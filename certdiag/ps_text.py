@@ -49,7 +49,7 @@ function Get-TsGenTime {
 }
 
 function Get-TsRecord {
-  param([string]$Path)
+  param([string]$Path, [switch]$CheckRevocation)
   $out = [ordered]@{
     path = $Path; has_signature = $false; signature_ok = $false
     signer_count = 0; signer_signatures_ok = $false
@@ -60,6 +60,8 @@ function Get-TsRecord {
     file_signature_b64 = $null; token_content_b64 = $null; ts_gen_time = $null
     tsa_eku = @(); tsa_eku_ok = $false; tsa_chain_ok = $false
     tsa_chain_status = $null; tsa_chain_root = $null
+    tsa_revocation_checked = $false; tsa_revocation_ok = $false
+    tsa_revocation_status = $null
     error = $null
   }
   try {
@@ -164,10 +166,22 @@ function Get-TsRecord {
             $out.tsa_eku_ok = (($ekus -contains '1.3.6.1.5.5.7.3.8') -or
                                ($ekus -contains '1.3.6.1.4.1.311.10.3.2'))
             $chain = New-Object System.Security.Cryptography.X509Certificates.X509Chain
-            $chain.ChainPolicy.RevocationMode = [System.Security.Cryptography.X509Certificates.X509RevocationMode]::NoCheck
+            if ($CheckRevocation) {
+              $chain.ChainPolicy.RevocationMode = [System.Security.Cryptography.X509Certificates.X509RevocationMode]::Online
+              $chain.ChainPolicy.RevocationFlag = [System.Security.Cryptography.X509Certificates.X509RevocationFlag]::ExcludeRoot
+              $chain.ChainPolicy.UrlRetrievalTimeout = [TimeSpan]::FromSeconds(15)
+            } else {
+              $chain.ChainPolicy.RevocationMode = [System.Security.Cryptography.X509Certificates.X509RevocationMode]::NoCheck
+            }
             if ($gt) { $chain.ChainPolicy.VerificationTime = $gt }
+            $out.tsa_revocation_checked = [bool]$CheckRevocation
             $out.tsa_chain_ok = $chain.Build($tsa)
             $out.tsa_chain_status = (($chain.ChainStatus | ForEach-Object { $_.StatusInformation.Trim() }) -join '; ')
+            $out.tsa_revocation_status = (($chain.ChainStatus | ForEach-Object { $_.Status.ToString() + ':' + $_.StatusInformation.Trim() }) -join '; ')
+            if ($CheckRevocation) {
+              $revoked = @($chain.ChainStatus | Where-Object { $_.Status -eq 'Revoked' })
+              $out.tsa_revocation_ok = ($out.tsa_chain_ok -and $revoked.Count -eq 0)
+            }
             if ($chain.ChainElements.Count -gt 0) {
               $out.tsa_chain_root = $chain.ChainElements[$chain.ChainElements.Count - 1].Certificate.Subject
             }
@@ -183,5 +197,5 @@ function Get-TsRecord {
 }
 """
 
-TS_SCRIPT = ("param([string]$Path)\r\n" + TS_SETUP + TS_FUNCTION +
-             "\r\n$r = Get-TsRecord -Path $Path\r\n$r | ConvertTo-Json -Compress\r\n")
+TS_SCRIPT = ("param([string]$Path, [switch]$CheckRevocation)\r\n" + TS_SETUP + TS_FUNCTION +
+             "\r\n$r = Get-TsRecord -Path $Path -CheckRevocation:$CheckRevocation\r\n$r | ConvertTo-Json -Compress\r\n")

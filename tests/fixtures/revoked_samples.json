@@ -1,0 +1,5 @@
+{
+  "schema_version": 1,
+  "note": "只记录元数据，不提交二进制。外部样本通过 CERTDIAG_REVOKED_SAMPLE / CERTDIAG_REVOKED_SAMPLE_SHA256 传入；默认测试跳过。",
+  "samples": []
+}

@@ -26,7 +26,7 @@
 | 给出精确错误码 | 调 `WinVerifyTrust` 拿 HRESULT，不满足于 `Valid/NotTrusted` | 报告里出现 `0x800B0100` 这类十六进制码 |
 | 区分"证书坏了"与"网络不通" | 探测 CRL/OCSP 可达性，结合链标志 | `--no-probe` 与默认输出的差异 |
 | 检查目录签名自身状态 | 读到 `.cat` 后，还看 `.cat` 的签名是否 `Valid` | 报告里的「目录签名状态」 |
-| 时间戳令牌 + 绑定 + TSA 链 | 验令牌签名；解析 TSTInfo 比对 messageImprint；检查 TSA EKU，并以 genTime 构建链 | 报告出现「时间戳绑定：通过」「TSA 链与用途：通过」 |
+| 时间戳令牌 + 绑定 + TSA 链 | 验令牌签名；解析 TSTInfo 比对 messageImprint；检查 TSA EKU，并以 genTime 构建链；`--tsa-revoke` 时做在线吊销检查 | 报告出现「时间戳绑定：通过」「TSA 链与用途：通过」「TSA 吊销：已检查」 |
 | 吊销检查（四档） | `off/cache/auto/online`，`auto` 先探路再决定 | `--revoke=auto` 的报告行「吊销：已检查」 |
 | 识别文件损坏 | MZ/PE 头校验、证书表越界、签名后追加数据 | 截断样本 → `corrupt_pe`；尾部追加 → 证据里多一行 |
 | 系统判定优先 | 系统 Valid + S_OK 时，不用我方链构建结果推翻它 | 600 个系统 dll 全判有效，无一误判 invalid |
@@ -43,7 +43,7 @@
 | 证明程序安全、不含漏洞 | 签名只说明"谁发布、发布后有没有被改" | 沙箱、代码审计、发布者哈希 |
 | 检测 API 层绕过 | 它报告的是 Windows 的结论，系统被绕过它也看不出来 | 独立哈希比对、`signtool verify /pa /v` |
 | 独立完成密码学校验 | ASN.1/PKCS#7 解析全部交给 Windows | 需要独立实现时用 osslsigncode 等 |
-| 验证 TSA 吊销 | 链构建用 NoCheck，不查 TSA 证书是否被吊销 | `signtool verify /pa /t` |
+| 验证 TSA 吊销（默认） | 默认链构建用 NoCheck；加 `--tsa-revoke` 才在线检查 | 加 `--tsa-revoke` 或 `signtool verify /pa /t` |
 | 修复、隔离、删除 | 只读设计 | 手动处置 |
 | 网络取证 | 只判断 CRL/OCSP 地址可达性 | 抓包、代理日志 |
 | 在非 Windows 上诊断 | 采集层依赖 WinVerifyTrust / PowerShell；仅可导入与 `--version`，诊断返回 3 | Windows 机器 / VM |
@@ -56,7 +56,7 @@
 | 正常嵌入签名、链完整、未过期 | `valid_revocation_unchecked`（默认档）或 `checked_ok` | medium / high | 默认档不含吊销 |
 | 签名后内容被改 | `hresult:TRUST_E_BAD_DIGEST` / `invalid` | high | 最可靠的一类 |
 | 系统组件（目录签名） | `catalog_only_trust` | high | 已校验 `.cat` 自身状态 |
-| 证书过期，时间戳绑定 + TSA 链通过 | `expired_with_timestamp_signature_ok` | medium（TSA 吊销未查；high 需等吊销检查） | TSA 吊销仍未查 |
+| 证书过期，时间戳绑定 + TSA 链通过 | `expired_with_timestamp_signature_ok` | medium（默认）/ high（`--tsa-revoke` 通过） | 默认不查 TSA 吊销 |
 | 确实没有签名 | `no_signature` | high | ≠ 被篡改 |
 | 文件被截断/头损坏 | `corrupt_pe` / `not_pe_file` | medium | 先重新下载 |
 | 吊销状态真查到了 | `valid_revocation_checked_ok` / `revoked` | high | 需要 `--revoke≠off` |
@@ -69,7 +69,7 @@
 | 证书"尚未生效"（本机时间超前） | 同上，混进"过期"分支 | 中 |
 | 同一文件既有嵌入签名又有 catalog | 两套证据可能回答的不是同一个问题，未标注来源 | 中高 |
 | `--revoke=cache` 未命中 | 结论是"未检查"，不是"通过" | 低（措辞已明确） |
-| 时间戳 | 已验绑定与 TSA 链/EKU；未查 TSA 吊销 | 中 |
+| 时间戳 | 默认已验绑定/TSA 链/EKU，未查 TSA 吊销；`--tsa-revoke` 才查 | 中 |
 | 真实吊销样本 | `revoked` 分支从未被真实数据触发过 | 中 |
 | 企业代理 / PAC | 只支持显式 HTTP/HTTPS 代理，PAC 不求值 | 中 |
 | 非 Windows 11 | 只在 22621 验证过 | 中 |
@@ -107,7 +107,8 @@
 |---|---|---|
 | A | 明确 HRESULT（哈希不匹配、显式不信任、已吊销） | 可直接采信 |
 | B | 链与签名通过（含目录签名 Valid） | 依赖系统信任库；信任库被改过则结论失效 |
-| C | 时间戳绑定 + TSA 链通过 | 只差 TSA 吊销；仍是 C 级证据 |
+| C | 时间戳绑定 + TSA 链通过（默认） | 未查 TSA 吊销；仍是 C 级证据 |
+| B | 加 `--tsa-revoke` 且 TSA 链/用途/吊销都通过 | 可视为 B 级证据 |
 | D | `unchecked` / `unknown` / 探测不可达 | **只是"没查到"**，不能当"有问题"，也不能当"没问题" |
 
 ## 八、推荐的判断流程

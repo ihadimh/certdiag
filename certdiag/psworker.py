@@ -166,7 +166,7 @@ $line = [Console]::In.ReadLine()
   try {
     $job = $line | ConvertFrom-Json
     if ($job.op -eq 'timestamp') {
-      try { $r = Get-TsRecord -Path $job.path }
+      try { $r = Get-TsRecord -Path $job.path -CheckRevocation:([bool]$job.check_revocation) }
       catch { $r = [ordered]@{ path = $job.path; error = $_.Exception.Message } }
       $r | ConvertTo-Json -Compress
       continue
@@ -350,7 +350,8 @@ class PowerShellWorker:
                     self._start()
         return {"path": path, "error": "采集失败"}
 
-    def timestamp(self, path: str | Path, timeout: float = 30.0) -> dict:
+    def timestamp(self, path: str | Path, timeout: float = 30.0,
+                  check_revocation: bool = False) -> dict:
         """复用同一个 PowerShell 进程做时间戳解析。
 
         独立脚本每次要起进程 + 加载 System.Security（约 230 ms/文件）；
@@ -360,7 +361,8 @@ class PowerShellWorker:
         with self._lock:
             for attempt in (1, 2):
                 try:
-                    return self._request_op({"op": "timestamp", "path": path}, timeout)
+                    return self._request_op({"op": "timestamp", "path": path,
+                                             "check_revocation": check_revocation}, timeout)
                 except Exception:  # noqa: BLE001
                     if attempt == 2:
                         raise

@@ -161,7 +161,7 @@ def diagnose_one(path: Path, offline: bool, no_probe: bool, timeout: float,
                  force_catalog: bool = False, force_timestamp: bool = False,
                  revoke_mode: str = "off", allow_private: bool = False,
                  strict: bool = False, trace: bool = False,
-                 revoke_timeout: float = 5.0) -> dict:
+                 revoke_timeout: float = 5.0, tsa_revoke: bool = False) -> dict:
     emit = _trace_on(trace)
     emit(f"输入：{path}")
 
@@ -192,7 +192,7 @@ def diagnose_one(path: Path, offline: bool, no_probe: bool, timeout: float,
     # 默认不跑，避免批量扫描每个文件多花约 250ms
     ts: dict = {}
     if force_timestamp or collected.get("signer_expired"):
-        ts = timestamp_verify(str(path))
+        ts = timestamp_verify(str(path), check_revocation=tsa_revoke)
         collected["timestamp"] = ts
 
     if ts:
@@ -433,6 +433,8 @@ def main(argv: list[str] | None = None) -> int:
                     help="联网吊销检查的超时秒数（默认 5）；超时写「未检查」而不是判无效")
     ap.add_argument("--timestamp", action="store_true",
                     help="强制验证时间戳令牌（默认只在签名者证书过期时验证）")
+    ap.add_argument("--tsa-revoke", action="store_true",
+                    help="时间戳解析时同时检查 TSA 证书吊销（联网、较慢）")
     ap.add_argument("--allow-private", action="store_true",
                     help="允许探测内网/回环地址（证书里的地址不可信，默认拒绝）")
     ap.add_argument("--strict", action="store_true",
@@ -507,7 +509,8 @@ def main(argv: list[str] | None = None) -> int:
                                    args.catalog, args.timestamp, args.revoke,
                                    args.allow_private, args.strict,
                                    trace=args.trace,
-                                   revoke_timeout=args.revoke_timeout)
+                                   revoke_timeout=args.revoke_timeout,
+                                   tsa_revoke=args.tsa_revoke)
             except Exception as e:  # noqa: BLE001
                 failed.append(str(f))
                 print(f"[!] 诊断失败：{f} — {e}", file=sys.stderr)

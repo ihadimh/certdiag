@@ -18,7 +18,7 @@ from pathlib import Path
 
 from .errors import UnsupportedPlatformError
 
-__version__ = "2.5.1"
+__version__ = "2.6.0"
 
 __all__ = ["attribute", "__version__"]
 
@@ -27,7 +27,8 @@ def attribute(path, *, offline: bool = False, no_probe: bool = False,
               timeout: float = 5.0, revoke: str = "cache",
               allow_private: bool = False, strict: bool = False,
               force_catalog: bool = False, force_timestamp: bool = False,
-              revoke_timeout: float = 5.0, trace: bool = False) -> dict:
+              revoke_timeout: float = 5.0, trace: bool = False,
+              tsa_revoke: bool = False) -> dict:
     """诊断单个文件，返回与 CLI ``--json`` 相同结构的报告字典。
 
     参数含义与命令行一致：
@@ -60,4 +61,5 @@ def attribute(path, *, offline: bool = False, no_probe: bool = False,
         strict=strict,
         trace=trace,
         revoke_timeout=revoke_timeout,
+        tsa_revoke=tsa_revoke,
     )

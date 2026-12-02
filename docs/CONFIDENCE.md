@@ -18,7 +18,7 @@
 | `valid_offline` | medium | 链与有效期有效 | **吊销状态完全没查** | 联网重跑，或看 `not_checked` |
 | `catalog_only_trust` | high | 文件哈希命中目录，`.cat` 自身签名有效 | 完整 `WinVerifyTrust` 目录语义 | `signtool verify /pa` |
 | `catalog_signed` | high | 嵌入式签名有效，且被目录覆盖 | 同上 | `signtool verify /pa` |
-| `expired_with_timestamp_signature_ok` | **medium（绑定+链+EKU，但 TSA 吊销未查）** | 令牌签名 + messageImprint 绑定 + TSA 链/EKU（全通过时） | **TSA 吊销状态** | `signtool verify /pa /t` |
+| `expired_with_timestamp_signature_ok` | **medium（默认）/ high（`--tsa-revoke` 通过）** | 令牌签名 + messageImprint 绑定 + TSA 链/EKU；加 `--tsa-revoke` 时还包含 TSA 吊销 | 未加 `--tsa-revoke` 时：TSA 吊销状态 | `signtool verify /pa /t` |
 | `expired_with_timestamp` | **medium** | 文件带时间戳，系统可能据此判有效 | 令牌未校验 | `signtool verify /pa /t` |
 | `timestamp_binding_mismatch` | **low** | 令牌签名有效，但 messageImprint 与文件签名不匹配 | 令牌是否被替换/损坏 | 重新获取文件；`signtool /t` |
 | `catalog_unverified` | unknown | 找到了 `.cat`，但无法验证其签名 | 目录是否可信 | 换权限/环境重跑 |
@@ -48,7 +48,7 @@
 |---|---|---|
 | 只想拦"确定无效" | `--fail-on invalid` | 默认；`unknown` 不会让流水线变红 |
 | 要拦"无法判定" | `--fail-on unknown --strict` | 证据不足会降级为 `unknown` |
-| 发布门禁最终裁决 | **不要只用本工具** | TSA 吊销、完整目录语义仍需 `signtool verify /pa /t` |
+| 发布门禁最终裁决 | **不要只用本工具** | 完整目录语义仍需 `signtool verify /pa /t`；TSA 吊销需 `--tsa-revoke` |
 | 置信度必须 high | `--min-confidence high` | medium/low 也会让退出码变 2（不改结论） |
 
 **一条硬规则**：`medium` 和 `unknown` 只能触发"人工复核"或"告警"，不能触发"自动放行"。

@@ -465,6 +465,8 @@ def diagnose(inp: DiagInput) -> Diagnosis:
             tsa_to = (ts.get("tsa_not_after") or "")[:10]
             imprint = ts.get("imprint_ok")
             tsa_ok = (ts.get("tsa_chain_ok") is True and ts.get("tsa_eku_ok") is True)
+            tsa_rev_checked = ts.get("tsa_revocation_checked") is True
+            tsa_rev_ok = ts.get("tsa_revocation_ok") is True
 
             if imprint is False:
                 return Diagnosis(
@@ -480,8 +482,21 @@ def diagnose(inp: DiagInput) -> Diagnosis:
                         f"TSA：{ts.get('tsa_subject') or '未知'}",
                     ])
 
-            # high 必须包含 TSA 吊销；当前链用 NoCheck，所以默认只能是 medium
-            full = (imprint is True and tsa_ok and ts.get("tsa_revocation_ok") is True)
+            if tsa_rev_checked and not tsa_rev_ok and "Revoked" in str(ts.get("tsa_revocation_status") or ""):
+                return Diagnosis(
+                    category="timestamp_tsa_revoked",
+                    verdict=VERDICT_UNKNOWN,
+                    confidence="medium",
+                    cause="时间戳的 TSA 证书已被吊销，令牌不能作为可信时间证据",
+                    advice=["不要依赖这个时间戳判断签名在过期时是否有效",
+                            "用 signtool verify /pa /t 复核；必要时重新获取文件"],
+                    evidence=evidence + [
+                        f"TSA：{ts.get('tsa_subject') or '未知'}",
+                        f"TSA 吊销状态：{ts.get('tsa_revocation_status')}",
+                    ])
+
+            # high 必须包含 TSA 吊销；默认链用 NoCheck，所以默认只能是 medium
+            full = (imprint is True and tsa_ok and tsa_rev_checked and tsa_rev_ok)
             evidence_ts = [
                 f"时间戳令牌：验证通过（{ts.get('token_oid') or 'RFC3161'}）",
                 f"TSA：{ts.get('tsa_subject') or '未知'}",
@@ -495,6 +510,12 @@ def diagnose(inp: DiagInput) -> Diagnosis:
             else:
                 evidence_ts.append(
                     f"TSA 链与用途：未通过（{ts.get('tsa_chain_status') or '链/EKU 校验失败'}）")
+            if tsa_rev_checked:
+                evidence_ts.append(
+                    "TSA 吊销：已检查" if tsa_rev_ok else
+                    f"TSA 吊销：未通过（{ts.get('tsa_revocation_status') or '吊销检查失败'}）")
+            else:
+                evidence_ts.append("TSA 吊销：未检查")
 
             return Diagnosis(
                 category="expired_with_timestamp_signature_ok",
@@ -506,8 +527,7 @@ def diagnose(inp: DiagInput) -> Diagnosis:
                        "签名者证书已过期；时间戳令牌的签名有效，"
                        "但 messageImprint / TSA 链与用途未完全验证"),
                 confidence="high" if full else "medium",
-                advice=["这证明令牌与文件签名绑定，且 TSA 链在签发时刻有效；"
-                        "TSA 的吊销状态仍需 signtool / 在线查询复核"
+                advice=["这证明令牌与文件签名绑定，且 TSA 链/用途/吊销在签发时刻有效"
                         if full else
                         "这只能证明令牌本身没被篡改，不等于「完整可信时间戳」",
                         f"时间戳由 {tsa or '未知 TSA'} 签发"
