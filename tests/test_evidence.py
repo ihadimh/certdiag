@@ -136,3 +136,17 @@ class TestTsaRevocationNotice(unittest.TestCase):
                                      "imprint_ok": True, "tsa_chain_ok": True,
                                      "tsa_eku_ok": True, "tsa_revocation_checked": True})
         self.assertNotIn("TSA 吊销状态", out)
+
+
+class TestMultiSignerFromTimestamp(unittest.TestCase):
+    def test_timestamp_counts_are_used(self):
+        from certdiag.evidence import not_checked
+        out = not_checked({"path": "x.exe", "pe": {"is_pe": True}},
+                          timestamp={"has_signature": True, "token_ok": True,
+                                     "imprint_ok": True, "tsa_chain_ok": True,
+                                     "tsa_eku_ok": True,
+                                     "tsa_revocation_checked": True,
+                                     "signer_count": 2, "token_count": 2})
+        text = " ".join(out)
+        self.assertIn("多签名", text)
+        self.assertIn("多个时间戳令牌", text)

@@ -210,6 +210,41 @@ def _match_ignore(rel: str, pattern: str) -> bool:
     return fnmatch.fnmatchcase(rel, pattern) or fnmatch.fnmatchcase(PurePosixPath(rel).name, pattern)
 
 
+def _find_minisign(explicit: str | None = None) -> str | None:
+    """Find minisign without trusting the current directory.
+
+    Windows executable search can prefer the current directory. A manifest
+    verifier must never run a binary that happened to be dropped next to the
+    manifest; only absolute PATH entries are considered.
+    """
+    if explicit:
+        return str(Path(explicit).resolve())
+    cwd = Path.cwd().resolve()
+    dirs: list[str] = []
+    for entry in (os.environ.get("PATH") or "").split(os.pathsep):
+        if not entry:
+            continue
+        p = Path(entry)
+        if not p.is_absolute():
+            continue
+        try:
+            if p.resolve() == cwd:
+                continue
+        except OSError:
+            continue
+        dirs.append(str(p))
+    search = os.pathsep.join(dirs)
+    for name in ("minisign", "minisign.exe"):
+        exe = shutil.which(name, path=search)
+        if not exe:
+            continue
+        rp = Path(exe).resolve()
+        if rp.parent == cwd:
+            continue
+        return str(rp)
+    return None
+
+
 def verify_minisign(manifest: str | os.PathLike, signature: str | os.PathLike,
                     pubkey: str | os.PathLike, minisign: str | None = None) -> dict:
     """调用 minisign 验证 manifest。返回 {status, detail, command?}。"""
@@ -219,7 +254,7 @@ def verify_minisign(manifest: str | os.PathLike, signature: str | os.PathLike,
     key = Path(pubkey)
     if not key.is_file():
         return {"status": "error", "detail": f"公钥文件不存在：{key}"}
-    exe = minisign or shutil.which("minisign") or shutil.which("minisign.exe")
+    exe = _find_minisign(minisign)
     if not exe:
         return {"status": "unavailable", "detail": "未找到 minisign，无法验证 manifest 签名"}
     cmd = [exe, "-Vm", str(manifest), "-p", str(key), "-x", str(sig)]

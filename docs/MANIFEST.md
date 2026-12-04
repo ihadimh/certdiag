@@ -105,7 +105,7 @@ certdiag verify-manifest .\release\manifest.json `
 ### 会 unknown（退出码 2，不是“文件坏”）
 
 1. **manifest 未签名**：`--unsigned`
-2. **签名文件缺失**：没给 `--signature` 且默认 `.minisig` 不存在
+2. **签名文件缺失**：如果指定了 `--pubkey`，这是失败（exit 1），不能和 `--unsigned` 混为一谈
 3. 文件哈希都匹配，但发布者身份没有被认证
 
 ### 会 error（退出码 3，不是文件结论）

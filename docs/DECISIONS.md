@@ -39,11 +39,11 @@
 
 **踩过的坑**：最初写成 `expired_with_verified_timestamp` + high，评审指出过度自信。
 
-## D5 · `--revoke` 四档，off 为默认
+## D5 · `--revoke` 四档，cache 为默认
 
 `off / cache / auto / online`。
 
-- `off` 是默认：快，但报告必须写"未检查"
+- `cache` 是默认：只读本地缓存，通常几十毫秒；未命中写"未检查"
 - `auto`：先探地址，可达才联网查（把 probe 从"推断依据"降级为"前置条件"）
 - `checked` 由**链的真实结果**决定，不是由"档位≠off"推断
 

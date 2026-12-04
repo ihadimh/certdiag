@@ -42,7 +42,7 @@ def _parser() -> argparse.ArgumentParser:
     ap.add_argument("--md", help="写 Markdown 报告")
     ap.add_argument("--offline", action="store_true", help="透传给单文件诊断")
     ap.add_argument("--no-probe", action="store_true", help="透传给单文件诊断")
-    ap.add_argument("--revoke", choices=["off", "cache", "auto", "online"], default="off",
+    ap.add_argument("--revoke", choices=["off", "cache", "auto", "online"], default="cache",
                     help="透传给单文件诊断（默认 off，保证可复现）")
     ap.add_argument("--catalog", action="store_true", help="透传给单文件诊断")
     ap.add_argument("--timestamp", action="store_true", help="透传给单文件诊断")
@@ -255,6 +255,8 @@ def _run(args) -> int:
 
     if sig["status"] == "failed":
         verdict = "fail"
+    elif sig["status"] == "missing":
+        verdict = "fail"
     elif hard_fail or invalid_required:
         verdict = "fail"
     elif sig["status"] in ("unsigned", "missing"):
@@ -319,9 +321,9 @@ def _run(args) -> int:
 
     if sig["status"] in ("unavailable", "error"):
         return 3
-    if sig["status"] == "failed" or hard_fail or invalid_required:
+    if sig["status"] == "failed" or sig["status"] == "missing" or hard_fail or invalid_required:
         return 1
-    if sig["status"] in ("unsigned", "missing"):
+    if sig["status"] == "unsigned":
         return 2
     return 0
 

@@ -440,7 +440,8 @@ class _Handler(BaseHTTPRequestHandler):
         return dict(offline=bool(p.get("offline")),
                     no_probe=bool(p.get("no_probe")),
                     timeout=float(p.get("timeout") or 5.0),
-                    force_catalog=bool(p.get("catalog")))
+                    force_catalog=bool(p.get("catalog")),
+                    revoke_mode=p.get("revoke") or "cache")
 
     def _host_allowed(self) -> bool:
         """Host 必须是本机地址：防 DNS rebinding 把页面读给外部域名。"""

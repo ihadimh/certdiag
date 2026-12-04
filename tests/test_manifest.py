@@ -171,7 +171,31 @@ class TestMinisignAdapter(unittest.TestCase):
             sig = Path(d) / "m.json.minisig"; sig.write_text("x", encoding="utf-8")
             key = Path(d) / "k.pub"; key.write_text("k", encoding="utf-8")
             proc = mock.Mock(returncode=0, stdout="Signature and comment signature verified\n", stderr="")
-            with mock.patch("certdiag.manifest.shutil.which", return_value="minisign"), \
+            exe = str(Path(tempfile.gettempdir()) / "minisign.exe")
+            with mock.patch("certdiag.manifest.shutil.which", return_value=exe), \
                  mock.patch("certdiag.manifest.subprocess.run", return_value=proc):
                 r = verify_minisign(p, sig, key)
             self.assertEqual(r["status"], "verified")
+
+
+class TestMinisignSecurity(unittest.TestCase):
+    def test_cwd_minisign_is_not_used(self):
+        import os
+        from certdiag import manifest as M
+        old = os.getcwd()
+        with tempfile.TemporaryDirectory() as d:
+            try:
+                os.chdir(d)
+                Path(d, "minisign.exe").write_bytes(b"")
+                with mock.patch.dict(os.environ, {"PATH": ""}, clear=False):
+                    self.assertIsNone(M._find_minisign())
+            finally:
+                os.chdir(old)
+
+    def test_missing_signature_with_pubkey_is_failure(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            m = _manifest(root, [("a.exe", b"MZ" + b"\0" * 8)])
+            pub = root / "release.pub"
+            pub.write_text("untrusted comment: pub\n", encoding="utf-8")
+            self.assertEqual(manifest_cli.main([str(m), "--pubkey", str(pub), "--hash-only"]), 1)

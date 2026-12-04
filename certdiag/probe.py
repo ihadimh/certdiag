@@ -134,7 +134,12 @@ def _http(url: str, timeout: float) -> tuple[str, str, str]:
                 return str(resp.status), "ok", f"{method} 成功"
         except urllib.error.HTTPError as e:
             # 403/404 说明网络通、是服务端拒绝，属于"可达"
-            return str(e.code), "ok", f"{method} 返回 HTTP {e.code}"
+            code = e.code
+            try:
+                e.close()
+            except Exception:  # noqa: BLE001
+                pass
+            return str(code), "ok", f"{method} 返回 HTTP {code}"
         except urllib.error.URLError as e:
             reason = getattr(e, "reason", e)
             if isinstance(reason, ssl.SSLError):

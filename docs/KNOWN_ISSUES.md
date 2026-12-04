@@ -44,8 +44,8 @@ OCSP 只接受 POST，GET/HEAD 失败会被判为 `inconclusive`，`auto` 可能
 **影响**：本该查的场景没查（但会如实写"未检查"）。
 **怎么补**：区分"预检结果"与"实际检查结果"，不要用前者决定后者。
 
-### 5. GUI 没有 `--revoke` 选项
-界面固定用默认 `off`，用户不知道报告里的"未检查"是默认值。
+### 5. GUI 没有 `--revoke` 选项，但默认已改为 cache
+界面没有选择器；v2.7.1 起 UI 默认传 `cache`，与 CLI 一致，但用户仍不能选择 off/auto/online。报告里的"未检查"会在 cache 未命中时出现。
 
 ### 6. 代理只支持显式 HTTP/HTTPS
 `ProxyOverride` 绕过列表、PAC 求值、SOCKS 都不完整。README 已写明限制。
@@ -74,7 +74,7 @@ OCSP 只接受 POST，GET/HEAD 失败会被判为 `inconclusive`，`auto` 可能
 ## P3
 
 ### 8. 测试覆盖仍偏重归因函数
-338 个用例里只有 5 个真调 Windows API（WinVerifyTrust / Catalog / 时间戳）。
+342 个用例里只有 5 个真调 Windows API（WinVerifyTrust / Catalog / 时间戳）。
 网络探测、代理、批量 UI 仍无自动化测试。
 
 ### 9. 只在 Windows 11 22621 上验证过

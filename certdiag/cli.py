@@ -164,7 +164,7 @@ def _trace_on(enabled: bool):
 
 def diagnose_one(path: Path, offline: bool, no_probe: bool, timeout: float,
                  force_catalog: bool = False, force_timestamp: bool = False,
-                 revoke_mode: str = "off", allow_private: bool = False,
+                 revoke_mode: str = "cache", allow_private: bool = False,
                  strict: bool = False, trace: bool = False,
                  revoke_timeout: float = 5.0, tsa_revoke: bool = False) -> dict:
     emit = _trace_on(trace)
@@ -217,7 +217,8 @@ def diagnose_one(path: Path, offline: bool, no_probe: bool, timeout: float,
     emit(f"目录签名：found={catalog.get('found')} path={catalog.get('path')}")
 
     probes: list[dict] = []
-    if not offline and not no_probe:
+    # cache/off 不应产生网络请求；只有 auto/online 需要可达性探测
+    if not offline and not no_probe and revoke_mode in ("auto", "online"):
         urls = collected.get("crl_ocsp_urls") or []
         probes = [p.to_dict() for p in probe_all(urls, timeout=timeout,
                                                   allow_private=allow_private)]
@@ -248,10 +249,11 @@ def diagnose_one(path: Path, offline: bool, no_probe: bool, timeout: float,
             # 否则 not_checked / 策略提示会看不到 PE 信息
             if pe_info:
                 collected["pe"] = pe_info
+            # 复查的 WinVerifyTrust 才是吊销结论的来源；必须回写，不能保留第一次的 S_OK
+            wv = wv_verify(str(path), offline=offline, revoke=effective)
             collected["hresult"] = wv.get("hresult")
             collected["hresult_name"] = wv.get("name")
             collected["hresult_desc"] = wv.get("desc")
-            wv = wv_verify(str(path), offline=offline, revoke=effective)
 
     chain_status = (collected.get("chain") or {}).get("chain_status") or []
     statuses = {(x.get("status") or "").lower() for x in chain_status}

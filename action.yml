@@ -27,7 +27,21 @@ runs:
   steps:
     - name: 诊断
       shell: pwsh
+      env:
+        CERTDIAG_ACTION_PATH: ${{ github.action_path }}
+        CERTDIAG_PATHS: ${{ inputs.paths }}
+        CERTDIAG_FAIL_ON: ${{ inputs.fail-on }}
+        CERTDIAG_SARIF: ${{ inputs.sarif }}
+        CERTDIAG_ARGS: ${{ inputs.args }}
       run: |
-        # 直接用 action 自身源码目录，不需要 pip 安装或联网
-        $env:PYTHONPATH = "${{ github.action_path }}"
-        python -m certdiag ${{ inputs.paths }} --fail-on ${{ inputs.fail-on }} --sarif "${{ inputs.sarif }}" ${{ inputs.args }}
+        # 所有输入经 env 传入，不直接拼进脚本，避免表达式注入
+        $env:PYTHONPATH = $env:CERTDIAG_ACTION_PATH
+        if ($env:CERTDIAG_FAIL_ON -notin @('invalid', 'unknown', 'none')) {
+          throw "fail-on must be invalid, unknown, or none"
+        }
+        $paths = @($env:CERTDIAG_PATHS -split '\s+' | Where-Object { $_ })
+        $extra = @()
+        if ($env:CERTDIAG_ARGS) {
+          $extra = @($env:CERTDIAG_ARGS -split '\s+' | Where-Object { $_ })
+        }
+        & python -m certdiag @paths --fail-on $env:CERTDIAG_FAIL_ON --sarif $env:CERTDIAG_SARIF @extra

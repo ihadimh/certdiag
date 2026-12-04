@@ -424,8 +424,22 @@ class PowerShellWorker:
         try:
             return json.loads(line)
         except json.JSONDecodeError:
-            # 首行可能是脚本执行时的提示，丢弃后重试一次
-            line2 = q.get(timeout=timeout) if not q.empty() else self._proc.stdout.readline()
+            # 首行可能是脚本执行时的提示，丢弃后重试一次；必须仍受 timeout 约束
+            q2: Queue = Queue()
+
+            def reader2():
+                try:
+                    q2.put(self._proc.stdout.readline())
+                except Exception:  # noqa: BLE001
+                    q2.put("")
+
+            threading.Thread(target=reader2, daemon=True).start()
+            try:
+                line2 = q2.get(timeout=timeout)
+            except Empty:
+                raise TimeoutError("采集超时") from None
+            if not line2:
+                raise ConnectionError("工作进程已退出")
             return json.loads(line2)
 
 
