@@ -143,3 +143,15 @@ class TestLaunchBrowserFallback(unittest.TestCase):
         fake.wait.side_effect = ui.subprocess.TimeoutExpired("x", 1)
         with mock.patch.object(ui.subprocess, "Popen", return_value=fake):
             self.assertTrue(ui._launch_browser("edge.exe", "http://x/"))
+
+
+class TestVerifyTimed(unittest.TestCase):
+    def test_verify_timed_returns_timeout(self):
+        import time
+        from unittest import mock
+        from certdiag import winverify as W
+
+        with mock.patch.object(W, "verify", side_effect=lambda *a, **k: (time.sleep(0.4), {"hresult": 0})[1]):
+            r = W.verify_timed("x.exe", timeout=0.05)
+        self.assertIsNone(r.get("hresult"))
+        self.assertIn("超时", r.get("error") or "")

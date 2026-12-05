@@ -25,7 +25,7 @@ from . import revoke as revoke_policy
 from . import evidence as evidence_layer
 from .pe import inspect as pe_inspect, looks_like_pe_name
 from .timestamp import verify as timestamp_verify
-from .winverify import verify as wv_verify
+from .winverify import verify as wv_verify, verify_timed as wv_verify_timed
 
 PE_EXT = {".exe", ".dll", ".sys", ".ocx", ".cpl", ".msi", ".ps1", ".cab"}
 
@@ -226,6 +226,7 @@ def diagnose_one(path: Path, offline: bool, no_probe: bool, timeout: float,
 
     # 决定实际执行哪一档吊销检查（auto 可能因地址不可达退化为 off）
     effective, reason = revoke_policy.decide(revoke_mode, probes)
+    base_collected = collected
     if effective != "off" and collected.get("status"):
         dotnet_mode = revoke_policy.DOTNET_MODE[effective]
         checked_collected: dict = {}
@@ -250,11 +251,20 @@ def diagnose_one(path: Path, offline: bool, no_probe: bool, timeout: float,
             # 否则 not_checked / 策略提示会看不到 PE 信息
             if pe_info:
                 collected["pe"] = pe_info
-            # 复查的 WinVerifyTrust 才是吊销结论的来源；必须回写，不能保留第一次的 S_OK
-            wv = wv_verify(str(path), offline=offline, revoke=effective)
-            collected["hresult"] = wv.get("hresult")
-            collected["hresult_name"] = wv.get("name")
-            collected["hresult_desc"] = wv.get("desc")
+            # 复查的 WinVerifyTrust 才是吊销结论的来源；必须有界等待，
+            # 超时不能伪装成“已检查”，也不能保留第一次的 S_OK。
+            wv = wv_verify_timed(str(path), offline=offline,
+                                revoke=effective, timeout=revoke_timeout)
+            if wv.get("error") and "超时" in str(wv.get("error")):
+                effective = "off"
+                reason = str(wv.get("error"))
+                collected = base_collected
+                if pe_info:
+                    collected["pe"] = pe_info
+            else:
+                collected["hresult"] = wv.get("hresult")
+                collected["hresult_name"] = wv.get("name")
+                collected["hresult_desc"] = wv.get("desc")
 
     chain_status = (collected.get("chain") or {}).get("chain_status") or []
     statuses = {(x.get("status") or "").lower() for x in chain_status}

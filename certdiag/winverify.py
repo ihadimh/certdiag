@@ -226,6 +226,35 @@ def verify(path: str, offline: bool = False, revoke: str = "off") -> VerifyResul
     return result
 
 
+def verify_timed(path: str, offline: bool = False, revoke: str = "off",
+                 timeout: float = 5.0) -> VerifyResult:
+    """Run verify() in a daemon thread and bound the wait.
+
+    WinVerifyTrust can block on revocation/network work. A timeout is reported
+    as an error, never as a signature failure.
+    """
+    if timeout <= 0:
+        return verify(path, offline=offline, revoke=revoke)
+    import queue
+    import threading
+
+    q: queue.Queue = queue.Queue(maxsize=1)
+
+    def run():
+        try:
+            q.put(verify(path, offline=offline, revoke=revoke))
+        except Exception as e:  # noqa: BLE001
+            q.put(VerifyResult(hresult=None, hex=None, name=None, desc=None,
+                               error=f"{type(e).__name__}: {e}"))
+
+    threading.Thread(target=run, daemon=True).start()
+    try:
+        return q.get(timeout=timeout)
+    except queue.Empty:
+        return VerifyResult(hresult=None, hex=None, name=None, desc=None,
+                            error=f"WinVerifyTrust 超时（{timeout:g}s）")
+
+
 def explain(hresult: int | None) -> str:
     if hresult is None:
         return ""

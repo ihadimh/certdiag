@@ -149,6 +149,7 @@ $json = $result | ConvertTo-Json -Depth 10
 _worker: PowerShellWorker | None = None
 _worker_lock = threading.Lock()
 _use_worker = True
+_worker_failures = 0
 _stats = {"worker_calls": 0, "subprocess_calls": 0, "worker_fallbacks": 0}
 
 
@@ -192,7 +193,7 @@ def collect(path: str | os.PathLike, timeout: float = 60,
     if sys.platform != "win32":
         raise UnsupportedPlatformError("certdiag 的采集层仅支持 Windows")
     """采集单个文件；自动选择常驻 worker 或一次性 subprocess。"""
-    global _worker, _use_worker
+    global _worker, _use_worker, _worker_failures
     p = str(Path(path))
 
     # 这两种是"输入不成立"，不是采集故障：直接给干净的结论，不用起 PowerShell，
@@ -210,6 +211,8 @@ def collect(path: str | os.PathLike, timeout: float = 60,
                 w = _worker
             _stats["worker_calls"] += 1
             res = w.collect(p, timeout=timeout, revoke=revoke, offline=offline)
+            if not res.get("error") and res.get("status"):
+                _worker_failures = 0
             kind = res.get("error_kind")
             if res.get("error_kind") in ("not_found", "is_directory"):
                 return res                      # 输入问题，回退没有意义
@@ -220,7 +223,17 @@ def collect(path: str | os.PathLike, timeout: float = 60,
             return res
         except Exception:  # noqa: BLE001
             _stats["worker_fallbacks"] += 1
-            _use_worker = False
+            _worker_failures += 1
+            # 单次异常不永久禁用 worker；只清掉坏进程，下一文件重试。
+            with _worker_lock:
+                try:
+                    if _worker is not None:
+                        _worker.close()
+                except Exception:  # noqa: BLE001
+                    pass
+                _worker = None
+            if _worker_failures >= 2:
+                _use_worker = False
     return _collect_subprocess(p, int(timeout), revoke, offline)
 
 
