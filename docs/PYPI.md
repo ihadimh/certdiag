@@ -56,7 +56,7 @@ Remove-Item Env:TWINE_PASSWORD
    - Workflow：`publish-pypi.yml`
    - Environment：`pypi`
 2. 在 GitHub 仓库里创建 Environment `pypi`（可加 required reviewers）。
-3. 手动运行 **publish-pypi** workflow，或在 GitHub Release 发布时触发。
+3. 手动运行 **publish-pypi** workflow。该 workflow 不在 Release 时自动触发，避免重复上传和未配置 publisher 时的红叉。
 
 workflow 使用 `pypa/gh-action-pypi-publish` 和 OIDC，不需要把 token 存进 GitHub Secrets。
 
