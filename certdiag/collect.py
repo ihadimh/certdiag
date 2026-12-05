@@ -32,7 +32,7 @@ $result = [ordered]@{
   path = $null; exists = $false; size = 0; sha256 = $null
   status = $null; status_message = $null
   signer = $null; signer_expired = $false; timestamper = $null
-  chain = $null; crl_ocsp_urls = @(); error = $null
+  chain = $null; crl_ocsp_urls = @(); error = $null; signer_eku = @()
 }
 
 try {
@@ -68,6 +68,13 @@ try {
       version    = $cert.Version
     }
     $result.signer_expired = ($cert.NotAfter -lt (Get-Date))
+    $ekus = @()
+    foreach ($ext in $cert.Extensions) {
+      if ($ext.Oid.Value -eq '2.5.29.37') {
+        foreach ($o in $ext.EnhancedKeyUsages) { $ekus += $o.Value }
+      }
+    }
+    $result.signer_eku = $ekus
 
     if ($sig.TimeStamperCertificate) {
       $ts = $sig.TimeStamperCertificate

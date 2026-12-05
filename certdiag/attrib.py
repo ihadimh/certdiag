@@ -287,16 +287,29 @@ def diagnose(inp: DiagInput) -> Diagnosis:
         member_ok = cat.get("member_verified") is True
         member_detail = (f"目录成员校验：{'通过' if member_ok else '未通过'}"
                          f"（0x{int(cat.get('member_hresult') or 0):08X}）")
+        cat_eku = cat.get("signer_eku") or []
+        signer_ok = ("1.3.6.1.4.1.311.10.3.6" in cat_eku or
+                     "1.3.6.1.4.1.311.10.3.1" in cat_eku)
+        signer_detail = ("目录签发者用途：系统组件/信任列表签名" if signer_ok
+                         else f"目录签发者用途：不匹配（{', '.join(cat_eku) or '未采集'}）")
         # 关键：found 只说明"目录库里有条哈希对上了"，不代表这条 .cat 的签名可信。
         # 还必须让 WinVerifyTrust 用 WINTRUST_CATALOG_INFO 确认成员语义。
-        if status == "Valid" and member_ok:
+        if status == "Valid" and member_ok and signer_ok:
             return Diagnosis(
                 category="catalog_only_trust", verdict=VERDICT_VALID,
-                cause="文件自身没有嵌入式签名，由有效的目录签名（catalog）覆盖（成员校验通过）",
+                cause="文件自身没有嵌入式签名，由有效的目录签名（catalog）覆盖（成员/签发者用途校验通过）",
                 confidence="high",
                 advice=["这是系统组件的常见形态，不需要处理",
                         "如需核对，可查看报告中的目录签名路径"],
-                evidence=cat_ev + [member_detail])
+                evidence=cat_ev + [member_detail, signer_detail])
+        if status == "Valid" and member_ok and not signer_ok:
+            return Diagnosis(
+                category="catalog_signer_unverified", verdict=VERDICT_UNKNOWN,
+                cause="目录签名有效且成员校验通过，但签发者不是系统组件/信任列表用途",
+                confidence="medium",
+                advice=["用 signtool verify /pa <目录文件> 核实签发者",
+                        "企业自定义 catalog 需要显式信任策略，不能自动当系统组件"],
+                evidence=cat_ev + [member_detail, signer_detail])
         if status == "Valid" and not member_ok:
             return Diagnosis(
                 category="catalog_member_unverified", verdict=VERDICT_UNKNOWN,
@@ -333,14 +346,27 @@ def diagnose(inp: DiagInput) -> Diagnosis:
             member_ok = cat.get("member_verified") is True
             member_detail = (f"目录成员校验：{'通过' if member_ok else '未通过'}"
                              f"（0x{int(cat.get('member_hresult') or 0):08X}）")
-            if sig_status == "Valid" and member_ok:
+            cat_eku = cat.get("signer_eku") or []
+            signer_ok = ("1.3.6.1.4.1.311.10.3.6" in cat_eku or
+                         "1.3.6.1.4.1.311.10.3.1" in cat_eku)
+            signer_detail = ("目录签发者用途：系统组件/信任列表签名" if signer_ok
+                             else f"目录签发者用途：不匹配（{', '.join(cat_eku) or '未采集'}）")
+            if sig_status == "Valid" and member_ok and signer_ok:
                 return Diagnosis(
                     category="catalog_signed", verdict=VERDICT_VALID,
-                    cause="文件本身无嵌入式签名，但由有效的目录签名（catalog）覆盖（成员校验通过）",
+                    cause="文件本身无嵌入式签名，但由有效的目录签名（catalog）覆盖（成员/签发者用途校验通过）",
                     confidence="high",
                     advice=["这是系统文件的正常形态，不是「未签名」",
                             "如需核对签名者，查看报告中的目录签名信息"],
-                    evidence=base_ev + [member_detail] + ([f"签名者：{cat_signer}"] if cat_signer else []))
+                    evidence=base_ev + [member_detail, signer_detail] + ([f"签名者：{cat_signer}"] if cat_signer else []))
+            if sig_status == "Valid" and member_ok and not signer_ok:
+                return Diagnosis(
+                    category="catalog_signer_unverified", verdict=VERDICT_UNKNOWN,
+                    cause="目录签名有效且成员校验通过，但签发者不是系统组件/信任列表用途",
+                    confidence="medium",
+                    advice=["用 signtool verify /pa <目录文件> 核实签发者",
+                            "企业自定义 catalog 需要显式信任策略"],
+                    evidence=base_ev + [member_detail, signer_detail])
             if sig_status == "Valid" and not member_ok:
                 return Diagnosis(
                     category="catalog_member_unverified", verdict=VERDICT_UNKNOWN,

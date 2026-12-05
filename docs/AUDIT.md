@@ -1,4 +1,4 @@
-# 代码审计记录（2026-11-24）
+﻿# 代码审计记录（2026-11-24）
 
 范围：`certdiag/` 全部 11 个模块、`tools/` 8 个脚本、`verify.py`。
 方法：静态扫描（AST + 正则找高风险写法）＋ 构造输入的真实运行（不是只读代码）。
@@ -39,7 +39,7 @@
 ## 四、怎么复现这次审计
 
 ```powershell
-python -m unittest discover -s tests        # 342 个用例
+python -m unittest discover -s tests        # 343 个用例
 python tools/check_docs.py -v               # 文档一致性 9 组
 python verify.py                            # 真实场景自检
 ```
@@ -62,7 +62,7 @@ python -m certdiag C:\Windows\System32\cmd.exe --json C:\Windows\System32\x.json
 补了 CLI 入口、控制台渲染、本地探测的测试后：
 
 ```
-总行覆盖：3349/3866 = 86.6%（342 个用例）
+总行覆盖：3364/3897 = 86.3%（343 个用例）
 ```
 
 仍未覆盖的主要是：超时/代理分支、需要真实吊销样本的分支、UI 的 serve 生命周期。

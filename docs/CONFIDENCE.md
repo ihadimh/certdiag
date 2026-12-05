@@ -16,13 +16,14 @@
 | `valid_revocation_checked_ok` | high | 签名、证书链、吊销都查过且通过 | — | — |
 | `valid` | high | 系统判定有效，且证据一致 | 吊销是否真的查过（看 `revocation`） | — |
 | `valid_offline` | medium | 链与有效期有效 | **吊销状态完全没查** | 联网重跑，或看 `not_checked` |
-| `catalog_only_trust` | high | 文件哈希命中目录，`.cat` 自身签名有效，`WINTRUST_CATALOG_INFO` 成员校验通过 | 驱动安装上下文的发布者信任 | `signtool verify /pa` |
-| `catalog_signed` | high | 嵌入式签名有效，且被目录覆盖；成员校验通过 | 同上 | `signtool verify /pa` |
+| `catalog_only_trust` | high | 哈希命中目录，`.cat` 签名有效，成员校验通过，签发者有系统组件/信任列表 EKU | 驱动安装上下文的发布者信任 | `signtool verify /pa` |
+| `catalog_signed` | high | 嵌入式签名有效，且被目录覆盖；成员 + 签发者用途通过 | 同上 | `signtool verify /pa` |
 | `expired_with_timestamp_signature_ok` | **medium（默认）/ high（`--tsa-revoke` 通过）** | 令牌签名 + messageImprint 绑定 + TSA 链/EKU；加 `--tsa-revoke` 时还包含 TSA 吊销 | 未加 `--tsa-revoke` 时：TSA 吊销状态 | `signtool verify /pa /t` |
 | `expired_with_timestamp` | **medium** | 文件带时间戳，系统可能据此判有效 | 令牌未校验 | `signtool verify /pa /t` |
 | `timestamp_binding_mismatch` | **low** | 令牌签名有效，但 messageImprint 与文件签名不匹配 | 令牌是否被替换/损坏 | 重新获取文件；`signtool /t` |
 | `catalog_unverified` | unknown | 找到了 `.cat`，但无法验证其签名 | 目录是否可信 | 换权限/环境重跑 |
 | `catalog_member_unverified` | **medium** | `.cat` 自身签名有效，但 `WINTRUST_CATALOG_INFO` 成员校验失败 | 文件是否真被该目录覆盖 | `signtool verify /pa <cat>` |
+| `catalog_signer_unverified` | **medium** | 成员校验通过，但 `.cat` 签发者没有系统组件/信任列表 EKU | 签发者是否应被当作系统组件 | 核实签发者；企业 catalog 用自定义信任策略 |
 | `revoked` | high | 证书被吊销（强否定） | — | — |
 | `hash_mismatch` | high | 文件内容与签名不匹配 | 是"被篡改"还是"传输损坏" | 与官方哈希对比 |
 | `untrusted_root` | high | 根证书不在本机信任列表 | 根是否在企业策略里被显式信任 | 部署根证书后重跑 |

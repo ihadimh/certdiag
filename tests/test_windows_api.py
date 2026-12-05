@@ -49,6 +49,12 @@ class TestCatalogApi(unittest.TestCase):
         self.assertTrue(r.get("member_verified"), f"目录成员校验失败：{r.get('member_name')}")
         self.assertEqual(r.get("member_hresult"), 0)
 
+    def test_catalog_signer_has_system_component_eku(self):
+        from certdiag.cli import _catalog_info
+
+        info = _catalog_info(CMD)
+        self.assertIn("1.3.6.1.4.1.311.10.3.6", info.get("signer_eku") or [])
+
     def test_catalog_member_denies_non_member(self):
         import tempfile
 

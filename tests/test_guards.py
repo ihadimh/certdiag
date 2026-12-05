@@ -51,7 +51,8 @@ class TestCatalogStatusMatters(unittest.TestCase):
         return diagnose(DiagInput(
             status="Valid", hresult=0x800B0100,
             catalog={"found": True, "signature_status": status, "path": r"C:\x.cat",
-                                 "member_verified": True}))
+                                 "signer_eku": ["1.3.6.1.4.1.311.10.3.6"],
+              "member_verified": True}))
 
     def test_valid_catalog_is_trust(self):
         d = self._diag("Valid")
@@ -203,7 +204,8 @@ class TestConflictingHresult(unittest.TestCase):
         d = diagnose(DiagInput(status="Valid", hresult=0x800B0100,
                                catalog={"found": True, "signature_status": "Valid",
                                         "path": r"C:\x.cat",
-                                        "member_verified": True}))
+                                        "signer_eku": ["1.3.6.1.4.1.311.10.3.6"],
+              "member_verified": True}))
         self.assertEqual(d.category, "catalog_only_trust")
 
 

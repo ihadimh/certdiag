@@ -66,7 +66,7 @@ function Get-SigRecord {
   $rec = [ordered]@{
     path = $Path; exists = $false; size = 0; sha256 = $null; error_kind = $null
     status = $null; status_message = $null
-    signer = $null; signer_expired = $false; timestamper = $null
+    signer = $null; signer_expired = $false; timestamper = $null; signer_eku = @()
     chain = $null; crl_ocsp_urls = @(); error = $null
   }
 
@@ -97,6 +97,13 @@ function Get-SigRecord {
         version = $cert.Version
       }
       $rec.signer_expired = ($cert.NotAfter -lt (Get-Date))
+      $ekus = @()
+      foreach ($ext in $cert.Extensions) {
+        if ($ext.Oid.Value -eq '2.5.29.37') {
+          foreach ($o in $ext.EnhancedKeyUsages) { $ekus += $o.Value }
+        }
+      }
+      $rec.signer_eku = $ekus
 
       if ($sig.TimeStamperCertificate) {
         $ts = $sig.TimeStamperCertificate

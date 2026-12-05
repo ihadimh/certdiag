@@ -25,7 +25,7 @@
 | 区分签名形态 | 嵌入式签名 / 目录签名（catalog）/ 两者都没有 | 对 `cmd.exe` 跑一次，应得 `catalog_only_trust` |
 | 给出精确错误码 | 调 `WinVerifyTrust` 拿 HRESULT，不满足于 `Valid/NotTrusted` | 报告里出现 `0x800B0100` 这类十六进制码 |
 | 区分"证书坏了"与"网络不通" | 探测 CRL/OCSP 可达性，结合链标志 | `--no-probe` 与默认输出的差异 |
-| 检查目录签名自身状态 + 成员语义 | 读到 `.cat` 后验其签名，并用 `WINTRUST_CATALOG_INFO` 确认成员；失败归为 `catalog_member_unverified` | 报告里的「目录签名状态」「目录成员校验」 |
+| 检查目录签名自身状态 + 成员 + 签发者用途 | 验 `.cat` 签名、`WINTRUST_CATALOG_INFO` 成员、签发者 EKU（系统组件/信任列表）；失败分别归为 member/signer unverified | 报告里的「目录签名状态」「目录成员校验」「目录签发者用途」 |
 | 时间戳令牌 + 绑定 + TSA 链 | 验令牌签名；解析 TSTInfo 比对 messageImprint；检查 TSA EKU，并以 genTime 构建链；`--tsa-revoke` 时做在线吊销检查 | 报告出现「时间戳绑定：通过」「TSA 链与用途：通过」「TSA 吊销：已检查」 |
 | 吊销检查（四档） | `off/cache/auto/online`，`auto` 先探路再决定 | `--revoke=auto` 的报告行「吊销：已检查」 |
 | 识别文件损坏 | MZ/PE 头校验、证书表越界、签名后追加数据 | 截断样本 → `corrupt_pe`；尾部追加 → 证据里多一行 |
@@ -55,7 +55,7 @@
 |---|---|---|---|
 | 正常嵌入签名、链完整、未过期 | `valid_revocation_unchecked`（默认档）或 `checked_ok` | medium / high | 默认档不含吊销 |
 | 签名后内容被改 | `hresult:TRUST_E_BAD_DIGEST` / `invalid` | high | 最可靠的一类 |
-| 系统组件（目录签名） | `catalog_only_trust` | high | 已校验 `.cat` 自身状态 + WinVerifyTrust 成员语义 |
+| 系统组件（目录签名） | `catalog_only_trust` | high | 已校验 `.cat` 自身状态 + 成员语义 + 签发者 EKU |
 | 证书过期，时间戳绑定 + TSA 链通过 | `expired_with_timestamp_signature_ok` | medium（默认）/ high（`--tsa-revoke` 通过） | 默认不查 TSA 吊销 |
 | 确实没有签名 | `no_signature` | high | ≠ 被篡改 |
 | 文件被截断/头损坏 | `corrupt_pe` / `not_pe_file` | medium | 先重新下载 |
