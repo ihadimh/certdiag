@@ -1,6 +1,12 @@
 # PyPI 发布
 
-当前包名：`certdiag`（PyPI 上尚未发布，名称可用）。
+当前包名：`certdiag`。
+
+已发布：**2.7.2** — https://pypi.org/project/certdiag/2.7.2/
+
+```bash
+pip install certdiag
+```
 
 ## 1. 本地构建
 
@@ -24,9 +30,9 @@ python -m venv .venv-pypi
 .\.venv-pypi\Scripts\certdiag.exe C:\Windows\System32\cmd.exe --offline --no-probe
 ```
 
-## 2. 第一次上传
+## 2. 上传（已完成的首次发布）
 
-PyPI 不支持“先上传再建项目”；第一次上传会自动创建项目。
+首次发布 2.7.2 已完成。后续版本需要 PyPI token 或 Trusted Publishing。
 
 需要二选一：
 
