@@ -12,6 +12,7 @@
 
 <p align="center">
   <a href="https://github.com/ihadimh/certdiag/actions/workflows/test.yml"><img src="https://github.com/ihadimh/certdiag/actions/workflows/test.yml/badge.svg" alt="tests"></a>
+  <a href="https://pypi.org/project/certdiag/"><img src="https://img.shields.io/pypi/v/certdiag" alt="PyPI"></a>
   <img src="https://img.shields.io/badge/python-3.10%2B-blue" alt="python">
   <img src="https://img.shields.io/badge/dependencies-0-brightgreen" alt="deps">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="license"></a>
@@ -27,7 +28,7 @@
 
 *▲ 图形界面：填路径或把文件拖进来，直接给分类、置信度与依据*
 
-📌 [能做什么、不能做什么](docs/CAPABILITIES.md) · [维护与验证](docs/MAINTAINING.md) · [设计决策](docs/DECISIONS.md) · [已知问题](docs/KNOWN_ISSUES.md) · [真实路径审计](docs/REAL-PATH-REPORT.md) · [虚拟机验收](docs/vm-test-report.md) · [贡献指南](CONTRIBUTING.md) · [代码审计](docs/AUDIT.md) · [置信度与边界](docs/CONFIDENCE.md) · [常见错误](docs/ERRORS.md) · [GitHub Action](docs/GITHUB_ACTION.md) · [发布签名与校验](docs/RELEASE_SIGNING.md) · [路线图](docs/ROADMAP.md) · [基准语料](docs/BENCHMARK.md) · [发布清单](docs/MANIFEST.md) · [吊销测试协议](docs/REVOKED_TEST.md)
+📌 [PyPI 安装](https://pypi.org/project/certdiag/) · [能做什么、不能做什么](docs/CAPABILITIES.md) · [维护与验证](docs/MAINTAINING.md) · [设计决策](docs/DECISIONS.md) · [已知问题](docs/KNOWN_ISSUES.md) · [真实路径审计](docs/REAL-PATH-REPORT.md) · [虚拟机验收](docs/vm-test-report.md) · [贡献指南](CONTRIBUTING.md) · [代码审计](docs/AUDIT.md) · [置信度与边界](docs/CONFIDENCE.md) · [常见错误](docs/ERRORS.md) · [GitHub Action](docs/GITHUB_ACTION.md) · [发布签名与校验](docs/RELEASE_SIGNING.md) · [PyPI 发布](docs/PYPI.md) · [路线图](docs/ROADMAP.md) · [基准语料](docs/BENCHMARK.md) · [发布清单](docs/MANIFEST.md) · [吊销测试协议](docs/REVOKED_TEST.md)
 
 📖 想看"为什么签名会误判"的完整故事：[Windows 提示"签名无效"，可能根本不是签名的问题](docs/article-signature-misdiagnosis.md)
 
@@ -48,7 +49,7 @@
 **先看结论**：`valid` = 签名这一项没发现问题，不等于“软件安全”；`unknown` = 没查到，不等于“文件坏了”；
 `invalid` = 在当前机器/时间/信任库下签名不成立，也不直接等于“恶意”。
 
-**快速开始**：下载 [便携版](https://github.com/ihadimh/certdiag/releases/latest) 双击即用；或 `python -m certdiag <文件> --ui`；
+**快速开始**：`pip install certdiag`，然后 `certdiag <文件>`；也可下载 [便携版](https://github.com/ihadimh/certdiag/releases/latest) 双击即用。
 CI 用 `certdiag <目录> --fail-on invalid --json report.json`。
 
 **边界与细节**：[能力边界](docs/CAPABILITIES.md) · [置信度](docs/CONFIDENCE.md) · [已知问题](docs/KNOWN_ISSUES.md) · [发布清单](docs/MANIFEST.md) · [吊销测试协议](docs/REVOKED_TEST.md) · [常见错误](docs/ERRORS.md)

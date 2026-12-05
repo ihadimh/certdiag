@@ -1,4 +1,4 @@
-﻿# Python
+# Python
 __pycache__/
 *.py[cod]
 *.egg-info/
@@ -22,6 +22,11 @@ samples/*.cat
 
 # 打包产物
 dist/
+dist_pypi/
+dist_pypi_sdistcheck/
+build/
+pip-metadata-*/
+pip-unpack-*/
 
 
 # 发布脚手架，不属于工具本身（会读 token 上传文件，容易被误解）

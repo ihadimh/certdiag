@@ -96,6 +96,13 @@ Download the [latest portable build](https://github.com/ihadimh/certdiag/release
 Verify the download with the `SHA256SUMS.txt` on the same release page; releases also include
 Sigstore `.sigstore.json` bundles. See [docs/RELEASE_SIGNING.md](docs/RELEASE_SIGNING.md).
 
+### From PyPI
+
+```bash
+pip install certdiag
+certdiag C:\Windows\System32\cmd.exe
+```
+
 ### From source
 
 ```powershell
