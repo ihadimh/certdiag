@@ -30,12 +30,12 @@
 
 ### 10. 驱动安装上下文的 catalog 失败仍无法完全归因
 `0x800F0242`（SPAPI_E_AUTHENTICODE_TRUST_NOT_ESTABLISHED）与 `0xE0000243` 发生在驱动安装时的
-catalog 成员校验与发布者信任建立阶段。v2.7.0 已用 `WINTRUST_CATALOG_INFO` 校验成员语义；v2.7.2 起还要求 `.cat` 签发者带
-系统组件/信任列表 EKU。仍不解析安装上下文里的发布者信任建立过程，也没有根指纹白名单。
+catalog 成员校验与发布者信任建立阶段。v2.7.0 已用 `WINTRUST_CATALOG_INFO` 校验成员语义；v2.7.2 起要求 `.cat` 签发者带
+系统组件/信任列表 EKU；v2.9.0 起还要求根指纹在 Microsoft 白名单。仍不解析安装上下文里的发布者信任建立过程。
 
 **影响**：能回答“文件是否真被 .cat 覆盖、签发者用途是否像系统组件”，不能回答
 “安装时为什么这个发布者没被信任”。
-**怎么补**：继续解析安装上下文错误码；根指纹白名单仍待做。
+**怎么补**：继续解析安装上下文错误码；根指纹白名单已完成。
 
 ## P2
 
@@ -75,7 +75,7 @@ OCSP 只接受 POST，GET/HEAD 失败会被判为 `inconclusive`，`auto` 可能
 ## P3
 
 ### 8. 测试覆盖仍偏重归因函数
-350 个用例里只有 5 个真调 Windows API（WinVerifyTrust / Catalog / 时间戳）。
+351 个用例里只有 5 个真调 Windows API（WinVerifyTrust / Catalog / 时间戳）。
 网络探测、代理、批量 UI 仍无自动化测试。
 
 ### 9. 只在 Windows 11 22621 上验证过

@@ -53,6 +53,12 @@ CHAIN_FLAG_MAP: dict[str, str] = {
 }
 
 VERDICT_VALID = "valid"
+
+# 只放指纹，不按 CN 匹配。未知根（企业自定义 catalog）一律降为 medium。
+MICROSOFT_CATALOG_ROOTS = {
+    "3B1EFD3A66EA28B16697394703A72CA340A05BD5": "Microsoft Root Certificate Authority 2010",
+    "8F43288AD272F3103B6FB1428485EA3014C0BCFE": "Microsoft Root Certificate Authority 2011",
+}
 VERDICT_INVALID = "invalid"
 VERDICT_UNKNOWN = "unknown"
 
@@ -294,16 +300,27 @@ def _diagnose_impl(inp: DiagInput) -> Diagnosis:
                      "1.3.6.1.4.1.311.10.3.1" in cat_eku)
         signer_detail = ("目录签发者用途：系统组件/信任列表签名" if signer_ok
                          else f"目录签发者用途：不匹配（{', '.join(cat_eku) or '未采集'}）")
+        root_ok = (str(cat.get("root_thumbprint") or "").upper() in MICROSOFT_CATALOG_ROOTS)
+        root_detail = ("目录根：Microsoft 白名单" if root_ok
+                       else f"目录根：不在白名单（{cat.get('root_thumbprint') or '未采集'}）")
         # 关键：found 只说明"目录库里有条哈希对上了"，不代表这条 .cat 的签名可信。
         # 还必须让 WinVerifyTrust 用 WINTRUST_CATALOG_INFO 确认成员语义。
-        if status == "Valid" and member_ok and signer_ok:
+        if status == "Valid" and member_ok and signer_ok and root_ok:
             return Diagnosis(
                 category="catalog_only_trust", verdict=VERDICT_VALID,
-                cause="文件自身没有嵌入式签名，由有效的目录签名（catalog）覆盖（成员/签发者用途校验通过）",
+                cause="文件自身没有嵌入式签名，由有效的目录签名（catalog）覆盖（成员/签发者/根校验通过）",
                 confidence="high",
                 advice=["这是系统组件的常见形态，不需要处理",
                         "如需核对，可查看报告中的目录签名路径"],
-                evidence=cat_ev + [member_detail, signer_detail])
+                evidence=cat_ev + [member_detail, signer_detail, root_detail])
+        if status == "Valid" and member_ok and signer_ok and not root_ok:
+            return Diagnosis(
+                category="catalog_root_unverified", verdict=VERDICT_UNKNOWN,
+                cause="目录签名有效、成员与签发者用途通过，但 .cat 根不在 Microsoft 白名单",
+                confidence="medium",
+                advice=["企业自定义 catalog 需要显式信任策略，不能自动当系统组件",
+                        "核实根指纹；必要时加入组织白名单"],
+                evidence=cat_ev + [member_detail, signer_detail, root_detail])
         if status == "Valid" and member_ok and not signer_ok:
             return Diagnosis(
                 category="catalog_signer_unverified", verdict=VERDICT_UNKNOWN,
@@ -353,14 +370,25 @@ def _diagnose_impl(inp: DiagInput) -> Diagnosis:
                          "1.3.6.1.4.1.311.10.3.1" in cat_eku)
             signer_detail = ("目录签发者用途：系统组件/信任列表签名" if signer_ok
                              else f"目录签发者用途：不匹配（{', '.join(cat_eku) or '未采集'}）")
-            if sig_status == "Valid" and member_ok and signer_ok:
+            root_ok = (str(cat.get("root_thumbprint") or "").upper() in MICROSOFT_CATALOG_ROOTS)
+            root_detail = ("目录根：Microsoft 白名单" if root_ok
+                           else f"目录根：不在白名单（{cat.get('root_thumbprint') or '未采集'}）")
+            if sig_status == "Valid" and member_ok and signer_ok and root_ok:
                 return Diagnosis(
                     category="catalog_signed", verdict=VERDICT_VALID,
-                    cause="文件本身无嵌入式签名，但由有效的目录签名（catalog）覆盖（成员/签发者用途校验通过）",
+                    cause="文件本身无嵌入式签名，但由有效的目录签名（catalog）覆盖（成员/签发者/根校验通过）",
                     confidence="high",
                     advice=["这是系统文件的正常形态，不是「未签名」",
                             "如需核对签名者，查看报告中的目录签名信息"],
-                    evidence=base_ev + [member_detail, signer_detail] + ([f"签名者：{cat_signer}"] if cat_signer else []))
+                    evidence=base_ev + [member_detail, signer_detail, root_detail] + ([f"签名者：{cat_signer}"] if cat_signer else []))
+            if sig_status == "Valid" and member_ok and signer_ok and not root_ok:
+                return Diagnosis(
+                    category="catalog_root_unverified", verdict=VERDICT_UNKNOWN,
+                    cause="目录签名有效、成员与签发者用途通过，但 .cat 根不在 Microsoft 白名单",
+                    confidence="medium",
+                    advice=["企业自定义 catalog 需要显式信任策略，不能自动当系统组件",
+                            "核实根指纹；必要时加入组织白名单"],
+                    evidence=base_ev + [member_detail, signer_detail, root_detail])
             if sig_status == "Valid" and member_ok and not signer_ok:
                 return Diagnosis(
                     category="catalog_signer_unverified", verdict=VERDICT_UNKNOWN,

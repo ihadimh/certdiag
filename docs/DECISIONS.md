@@ -77,7 +77,7 @@
 
 ## D10 · 规则表与代码同步，由测试保证
 
-`rules.py` 的 36 条规则必须覆盖 `report.py` 里所有分类标签，否则测试失败。
+`rules.py` 的 37 条规则必须覆盖 `report.py` 里所有分类标签，否则测试失败。
 
 **理由**：新增一个分类却忘了写说明，用户就会看到一个没有解释的结论。
 
@@ -90,3 +90,14 @@
 - 嵌套签名失败会作为证据列出，但不改变主 verdict
 
 **理由**：Windows 自己如何选主签名是系统语义；工具负责把全部事实摊开，不替用户合并。
+
+## D12 · 目录根使用指纹白名单，不匹配 CN
+
+`catalog_only_trust` / `catalog_signed` 的 high 现在要求 `.cat` 链根指纹属于
+已知 Microsoft 根：
+
+- `3B1EFD3A66EA28B16697394703A72CA340A05BD5`（Microsoft Root CA 2010）
+- `8F43288AD272F3103B6FB1428485EA3014C0BCFE`（Microsoft Root CA 2011）
+
+未知根（企业自定义 catalog、未来新根）降为 `catalog_root_unverified` / medium，
+不按 `CN=Microsoft` 字符串匹配。新增根时只改指纹表，并补真实 catalog 回归。

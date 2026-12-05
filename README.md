@@ -235,7 +235,7 @@ Markdown 报告包含：结论、签名信息（含 WinVerifyTrust 的精确 HRE
 
 ```python
 # status == Valid + WinVerifyTrust 说 NOSIGNATURE + 找到 .cat
-→ catalog_only_trust  "文件自身没有嵌入式签名，成员校验通过且 .cat 签发者用途符合系统组件"
+→ catalog_only_trust  "文件自身没有嵌入式签名，成员/签发者用途/根白名单均通过"
 ```
 
 同时严格限制 HRESULT 的"一票否决"范围——只有 `CERT_E_REVOKED`、`TRUST_E_EXPLICIT_DISTRUST`、`TRUST_E_BAD_DIGEST` 这三种码能单独定性，其余只作为证据记录，避免 NOSIGNATURE 误伤目录签名文件。
@@ -429,7 +429,7 @@ certdiag/
 │   ├── report.py     # JSON / Markdown / 终端
 │   ├── ui.py         # 本地 Web 界面（http.server + 单页）
 │   └── cli.py        # 命令行
-├── tests/                # 350 个用例（含 Windows API 集成测试）
+├── tests/                # 351 个用例（含 Windows API 集成测试）
 ├── samples/          # 样本生成脚本（有效 / 篡改）
 ├── docs/             # 截图 + rules.json + 技术文章
 ├── verify.py         # 一键自检
@@ -452,10 +452,10 @@ certdiag/
 
 ```bash
 python -m unittest discover -s tests -v
-# Ran 350 tests ... OK
+# Ran 351 tests ... OK
 
 python tools/ui_selftest.py          # 界面 12 项 HTTP 自检
-python verify.py                     # 350 个测试 + 3 个真实场景
+python verify.py                     # 351 个测试 + 3 个真实场景
 ```
 
 测试固定的不变量：
@@ -704,7 +704,7 @@ python -m certdiag "C:\Program Files\XX" --only invalid --json bad.json
 python verify.py --report env.md
 ```
 
-生成的报告包含 Python 版本、PowerShell 路径与版本、`Get-AuthenticodeSignature` / `Get-FileHash` 是否可用、代理状态、可选依赖情况，以及 350 个测试的结果——**CI 抓到的三个环境差异 bug，这份报告能一次性暴露**。
+生成的报告包含 Python 版本、PowerShell 路径与版本、`Get-AuthenticodeSignature` / `Get-FileHash` 是否可用、代理状态、可选依赖情况，以及 351 个测试的结果——**CI 抓到的三个环境差异 bug，这份报告能一次性暴露**。
 
 ## 发布清单验证：`verify-manifest`
 
@@ -746,7 +746,7 @@ min-confidence 不改结论，只改退出码。
 ```yaml
 - uses: actions/checkout@v4
 
-- uses: ihadimh/certdiag@v2.8.0
+- uses: ihadimh/certdiag@v2.9.0
   with:
     paths: dist
     fail-on: invalid

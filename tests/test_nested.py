@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import unittest
+from pathlib import Path
 
 
 def _sig(source, depth, ok=True, nested=None):
@@ -52,3 +53,37 @@ class TestNestedReport(unittest.TestCase):
         self.assertIn("多签名 / 嵌套签名", md)
         self.assertIn("| 2 | nested | 1 |", md)
         self.assertIn("多签名：2 个", render_console(rep))
+
+
+@unittest.skipUnless(__import__("sys").platform.startswith("win"), "仅 Windows")
+class TestMultipleCertificateEntries(unittest.TestCase):
+    def test_two_certificate_table_entries(self):
+        import struct
+        import tempfile
+        from certdiag.collect import collect
+
+        src = Path(__file__).resolve().parent.parent / "samples" / "signed_ok.exe"
+        if not src.is_file():
+            self.skipTest("缺少 samples/signed_ok.exe")
+        data = bytearray(src.read_bytes())
+        pe = struct.unpack_from("<I", data, 0x3C)[0]
+        magic = struct.unpack_from("<H", data, pe + 24)[0]
+        dd = pe + 24 + (112 if magic == 0x20B else 96) + 4 * 8
+        cert_off, cert_size = struct.unpack_from("<II", data, dd)
+        if not cert_off or cert_size < 8:
+            self.skipTest("样本没有证书表")
+        blob = bytes(data[cert_off:cert_off + cert_size])
+        # 把第二个 WIN_CERTIFICATE 紧接在第一个后面（不移动原表）
+        data[cert_off + cert_size:cert_off + cert_size] = blob
+        struct.pack_into("<I", data, dd + 4, cert_size * 2)
+        with tempfile.NamedTemporaryFile(suffix=".exe", delete=False) as fh:
+            fh.write(data)
+            path = fh.name
+        try:
+            r = collect(path)
+            self.assertEqual(r.get("signer_count"), 2)
+            sigs = r.get("signatures") or []
+            self.assertEqual(len(sigs), 2)
+            self.assertTrue(all(s.get("source") == "certificate_table" for s in sigs))
+        finally:
+            Path(path).unlink(missing_ok=True)

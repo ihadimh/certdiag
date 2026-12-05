@@ -57,6 +57,13 @@
       "action": "无需处理；可查看 .cat 路径核对"
     },
     {
+      "id": "catalog_root_unverified",
+      "verdict": "unknown",
+      "title": "目录根不在白名单",
+      "when": "成员/签发者通过，但 .cat 链根不是已知 Microsoft 根",
+      "action": "核实根指纹；企业自定义 catalog 需要显式信任策略"
+    },
+    {
       "id": "catalog_signer_unverified",
       "verdict": "unknown",
       "title": "目录签发者用途不符",

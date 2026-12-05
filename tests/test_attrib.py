@@ -141,6 +141,7 @@ class TestCatalog(unittest.TestCase):
             "found": True, "path": r"C:\Windows\System32\CatRoot\x.cat",
             "signature_status": "Valid", "signer": "CN=Microsoft Windows",
                 "signer_eku": ["1.3.6.1.4.1.311.10.3.6"],
+              "root_thumbprint": "3B1EFD3A66EA28B16697394703A72CA340A05BD5",
               "member_verified": True}))
         self.assertEqual(d.category, "catalog_signed")
         self.assertEqual(d.verdict, "valid")
@@ -181,6 +182,7 @@ class TestHresultAndCatalogTrust(unittest.TestCase):
             status="Valid", hresult=0x800B0100,
             catalog={"found": True, "path": "x.cat", "signature_status": "Valid",
                      "signer_eku": ["1.3.6.1.4.1.311.10.3.6"],
+              "root_thumbprint": "3B1EFD3A66EA28B16697394703A72CA340A05BD5",
               "member_verified": True}))
         self.assertEqual(d.category, "catalog_only_trust")
         self.assertEqual(d.verdict, "valid")
@@ -328,6 +330,7 @@ class TestDualSignature(unittest.TestCase):
 
     CAT_OK = {"found": True, "signature_status": "Valid",
               "path": "C:/x/a.cat", "signer_eku": ["1.3.6.1.4.1.311.10.3.6"],
+              "root_thumbprint": "3B1EFD3A66EA28B16697394703A72CA340A05BD5",
               "member_verified": True}
     CAT_BAD = {"found": True, "signature_status": "HashMismatch", "path": "C:/x/a.cat"}
 

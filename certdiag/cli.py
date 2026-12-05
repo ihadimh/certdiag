@@ -144,6 +144,8 @@ def _catalog_info(path: Path) -> dict:
         "signer": signer,
         "signature_error": cat_sig.get("error"),
         "signer_eku": cat_sig.get("signer_eku") or [],
+        "root_thumbprint": (((cat_sig.get("chain") or {}).get("elements") or [{}])[-1].get("thumbprint")),
+        "root_subject": (((cat_sig.get("chain") or {}).get("elements") or [{}])[-1].get("subject")),
         "member_verified": cat.get("member_verified"),
         "member_hresult": cat.get("member_hresult"),
         "member_name": cat.get("member_name"),

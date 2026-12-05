@@ -52,6 +52,7 @@ class TestCatalogStatusMatters(unittest.TestCase):
             status="Valid", hresult=0x800B0100,
             catalog={"found": True, "signature_status": status, "path": r"C:\x.cat",
                                  "signer_eku": ["1.3.6.1.4.1.311.10.3.6"],
+              "root_thumbprint": "3B1EFD3A66EA28B16697394703A72CA340A05BD5",
               "member_verified": True}))
 
     def test_valid_catalog_is_trust(self):
@@ -205,6 +206,7 @@ class TestConflictingHresult(unittest.TestCase):
                                catalog={"found": True, "signature_status": "Valid",
                                         "path": r"C:\x.cat",
                                         "signer_eku": ["1.3.6.1.4.1.311.10.3.6"],
+              "root_thumbprint": "3B1EFD3A66EA28B16697394703A72CA340A05BD5",
               "member_verified": True}))
         self.assertEqual(d.category, "catalog_only_trust")
 
