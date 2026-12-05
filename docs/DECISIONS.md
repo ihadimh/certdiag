@@ -77,6 +77,16 @@
 
 ## D10 · 规则表与代码同步，由测试保证
 
-`rules.py` 的 24 条规则必须覆盖 `report.py` 里所有分类标签，否则测试失败。
+`rules.py` 的 36 条规则必须覆盖 `report.py` 里所有分类标签，否则测试失败。
 
 **理由**：新增一个分类却忘了写说明，用户就会看到一个没有解释的结论。
+
+## D11 · 多签名/嵌套签名：全部列出，不自动合并
+
+- 遍历证书表所有 `WIN_CERTIFICATE` 条目，不只第一个
+- 遍历每个 `SignerInfo`，并解析 unsigned attribute 里的嵌套签名 OID `1.3.6.1.4.1.311.2.4.1`（最多 2 层）
+- 报告 `signatures[]` 扁平列出 `source`、`depth`、`parent_thumbprint`、主体、有效期、`signature_ok`
+- 主结论仍以 Windows 的 `Get-AuthenticodeSignature` / `WinVerifyTrust` 为准；不因为“另一个签名有效”就自动推翻主结论
+- 嵌套签名失败会作为证据列出，但不改变主 verdict
+
+**理由**：Windows 自己如何选主签名是系统语义；工具负责把全部事实摊开，不替用户合并。

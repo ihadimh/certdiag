@@ -72,6 +72,8 @@ class DiagInput:
     timestamp: dict = field(default_factory=dict)
     revocation: dict = field(default_factory=dict)
     pe: dict = field(default_factory=dict)
+    signatures: list[dict] = field(default_factory=list)
+    signature_count: int = 0
 
 
 @dataclass
@@ -113,7 +115,7 @@ def _hosts(probes: list[dict]) -> str:
     return "、".join(dict.fromkeys(names))[:120]
 
 
-def diagnose(inp: DiagInput) -> Diagnosis:
+def _diagnose_impl(inp: DiagInput) -> Diagnosis:
     st = (inp.status or "").strip()
     flags = _flags(inp)
     bad = _net_problems(inp.probes)
@@ -712,6 +714,30 @@ def diagnose(inp: DiagInput) -> Diagnosis:
         evidence=evidence)
 
 
+def _bad_signature_count(items) -> int:
+    n = 0
+    for s in items or []:
+        if not s.get("signature_ok"):
+            n += 1
+        n += _bad_signature_count(s.get("nested") or [])
+    return n
+
+
+def diagnose(inp: DiagInput) -> Diagnosis:
+    d = _diagnose_impl(inp)
+    count = int(getattr(inp, "signature_count", 0) or 0)
+    if count > 1:
+        d.evidence = list(d.evidence) + [
+            f"检测到 {count} 个签名（含嵌套）；逐个结果见 signatures[]，"
+            "本结论以 Windows 主签名状态为准"
+        ]
+        bad = _bad_signature_count(getattr(inp, "signatures", []) or [])
+        if bad:
+            d.evidence.append(f"其中 {bad} 个签名验签失败；未自动推翻主签名结论")
+        d.cause = d.cause + f"（另有 {count - 1} 个签名，详见 signatures[]）"
+    return d
+
+
 def diagnose_from_collect(collected: dict, probes: list[dict], offline: bool = False,
                           catalog: dict | None = None,
                           timestamp: dict | None = None,
@@ -762,4 +788,6 @@ def diagnose_from_collect(collected: dict, probes: list[dict], offline: bool = F
         timestamp=timestamp or {},
         revocation=revocation or {},
         pe=pe or {},
+        signatures=collected.get("signatures") or [],
+        signature_count=collected.get("signer_count") or 0,
     ))

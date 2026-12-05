@@ -40,6 +40,7 @@
 |---|---|
 | 查一个 exe/dll 为什么签名报错 | `valid / invalid / unknown` + 一句话根因 + 建议 + 证据链 |
 | 扫一个目录 | 批量归因、汇总、`--json` / `--sarif` |
+| 双签名/嵌套签名 | 遍历所有证书表条目和 SignerInfo，`signatures[]` 逐个列出 |
 | 确认一批文件是不是这次发布 | `verify-manifest`：minisign 清单签名 + 每文件 SHA256 + 现有归因 |
 | 做 CI 门禁 | 退出码 0/1/2/3；`--fail-on`、`--strict`、`--min-confidence` |
 
@@ -340,6 +341,8 @@ python -m certdiag --ui --port 9000 --no-browser
 | `certdiag.bat`（或桌面快捷方式） | 弹出控制台，打印结论后暂停 |
 | 把**文件夹**拖到 `.bat` 上 | 递归批量扫描该目录 |
 
+多签名说明：`signatures[]` 是扁平列表，`source` 为 `certificate_table` 或 `nested`，`depth` 表示嵌套层级；主结论仍以 Windows 的 `Get-AuthenticodeSignature` / `WinVerifyTrust` 为准。
+
 实现说明：网页拖放走 `/api/upload`，文件先落到临时目录再诊断。Authenticode 与目录签名都基于内容哈希，复制不影响结论。
 
 ### 其他
@@ -426,7 +429,7 @@ certdiag/
 │   ├── report.py     # JSON / Markdown / 终端
 │   ├── ui.py         # 本地 Web 界面（http.server + 单页）
 │   └── cli.py        # 命令行
-├── tests/                # 346 个用例（含 Windows API 集成测试）
+├── tests/                # 350 个用例（含 Windows API 集成测试）
 ├── samples/          # 样本生成脚本（有效 / 篡改）
 ├── docs/             # 截图 + rules.json + 技术文章
 ├── verify.py         # 一键自检
@@ -449,10 +452,10 @@ certdiag/
 
 ```bash
 python -m unittest discover -s tests -v
-# Ran 346 tests ... OK
+# Ran 350 tests ... OK
 
 python tools/ui_selftest.py          # 界面 12 项 HTTP 自检
-python verify.py                     # 346 个测试 + 3 个真实场景
+python verify.py                     # 350 个测试 + 3 个真实场景
 ```
 
 测试固定的不变量：
@@ -701,7 +704,7 @@ python -m certdiag "C:\Program Files\XX" --only invalid --json bad.json
 python verify.py --report env.md
 ```
 
-生成的报告包含 Python 版本、PowerShell 路径与版本、`Get-AuthenticodeSignature` / `Get-FileHash` 是否可用、代理状态、可选依赖情况，以及 346 个测试的结果——**CI 抓到的三个环境差异 bug，这份报告能一次性暴露**。
+生成的报告包含 Python 版本、PowerShell 路径与版本、`Get-AuthenticodeSignature` / `Get-FileHash` 是否可用、代理状态、可选依赖情况，以及 350 个测试的结果——**CI 抓到的三个环境差异 bug，这份报告能一次性暴露**。
 
 ## 发布清单验证：`verify-manifest`
 
@@ -743,7 +746,7 @@ min-confidence 不改结论，只改退出码。
 ```yaml
 - uses: actions/checkout@v4
 
-- uses: ihadimh/certdiag@v2.7.3
+- uses: ihadimh/certdiag@v2.8.0
   with:
     paths: dist
     fail-on: invalid

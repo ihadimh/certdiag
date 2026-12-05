@@ -49,6 +49,18 @@ class TestCatalogApi(unittest.TestCase):
         self.assertTrue(r.get("member_verified"), f"目录成员校验失败：{r.get('member_name')}")
         self.assertEqual(r.get("member_hresult"), 0)
 
+    def test_nested_signature_details(self):
+        from certdiag.collect import collect
+
+        dll = Path(r"C:\Windows\System32\concrt140.dll")
+        if not dll.is_file():
+            self.skipTest("本机没有 concrt140.dll")
+        r = collect(str(dll))
+        self.assertGreaterEqual(r.get("signer_count") or 0, 2)
+        sigs = r.get("signatures") or []
+        self.assertTrue(sigs)
+        self.assertTrue(any((s.get("nested") or []) for s in sigs))
+
     def test_catalog_signer_has_system_component_eku(self):
         from certdiag.cli import _catalog_info
 

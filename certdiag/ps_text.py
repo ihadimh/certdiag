@@ -199,3 +199,156 @@ function Get-TsRecord {
 
 TS_SCRIPT = ("param([string]$Path, [switch]$CheckRevocation)\r\n" + TS_SETUP + TS_FUNCTION +
              "\r\n$r = Get-TsRecord -Path $Path -CheckRevocation:$CheckRevocation\r\n$r | ConvertTo-Json -Compress\r\n")
+
+
+# 签名者/嵌套签名解析：正常 collect 与时间戳解析共用。
+# 注意：只读取证书表，不执行目标文件。
+SIG_FUNCTION = r"""function Get-SignerDetails {
+  param($SignerInfo, [string]$Source, [int]$Depth, [string]$Parent,
+        [int]$EntryIndex, [int]$Index)
+  $r = [ordered]@{
+    source = $Source; depth = $Depth; cert_entry = $EntryIndex
+    signer_index = $Index; parent_thumbprint = $Parent
+    subject = $null; issuer = $null; thumbprint = $null
+    not_before = $null; not_after = $null
+    digest_algorithm = $null; signature_algorithm = $null
+    signature_ok = $false; error = $null
+    has_timestamp = $false; timestamp_ok = $false
+    nested = @(); nested_error = $null
+  }
+  $cert = $SignerInfo.Certificate
+  if ($cert) {
+    $r.subject = $cert.Subject
+    $r.issuer = $cert.Issuer
+    $r.thumbprint = $cert.Thumbprint
+    $r.not_before = $cert.NotBefore.ToString('yyyy-MM-ddTHH:mm:ssK')
+    $r.not_after = $cert.NotAfter.ToString('yyyy-MM-ddTHH:mm:ssK')
+  }
+  try {
+    $r.digest_algorithm = $SignerInfo.DigestAlgorithm.Value
+    $r.signature_algorithm = $SignerInfo.SignatureAlgorithm.Value
+  } catch { }
+  try {
+    $SignerInfo.CheckSignature($true) | Out-Null
+    $r.signature_ok = $true
+  } catch {
+    $r.error = $_.Exception.Message
+  }
+
+  $nested = @()
+  foreach ($ua in $SignerInfo.UnsignedAttributes) {
+    if ($ua.Oid.Value -eq '1.3.6.1.4.1.311.3.3.1') {
+      $r.has_timestamp = $true
+      try {
+        $ts = New-Object System.Security.Cryptography.Pkcs.SignedCms
+        $ts.Decode($ua.Values[0].RawData)
+        $ts.CheckSignature($true) | Out-Null
+        $r.timestamp_ok = $true
+      } catch { }
+    }
+    if ($ua.Oid.Value -eq '1.3.6.1.4.1.311.2.4.1' -and $Depth -lt 2) {
+      foreach ($v in $ua.Values) {
+        try {
+          $nestedCms = New-Object System.Security.Cryptography.Pkcs.SignedCms
+          $nestedCms.Decode($v.RawData)
+          $nested += @(Get-CmsSigners -Cms $nestedCms -Source 'nested' -Depth ($Depth + 1) -Parent $r.thumbprint -EntryIndex $EntryIndex)
+        } catch {
+          $r.nested_error = $_.Exception.Message
+        }
+      }
+    }
+  }
+  $r.nested = @($nested)
+  return $r
+}
+
+function Get-CmsSigners {
+  param($Cms, [string]$Source, [int]$Depth, [string]$Parent, [int]$EntryIndex)
+  $list = @()
+  $i = 0
+  foreach ($si in $Cms.SignerInfos) {
+    $list += @(Get-SignerDetails -SignerInfo $si -Source $Source -Depth $Depth -Parent $Parent -EntryIndex $EntryIndex -Index $i)
+    $i++
+  }
+  return $list
+}
+
+function Get-SignatureCount {
+  param($List)
+  $n = 0
+  foreach ($s in @($List)) {
+    if ($null -eq $s) { continue }
+    $n++
+    if ($s.nested) { $n += [int](Get-SignatureCount -List $s.nested) }
+  }
+  return $n
+}
+
+function Test-SignaturesOk {
+  param($List)
+  foreach ($s in @($List)) {
+    if ($null -eq $s) { continue }
+    if (-not $s.signature_ok) { return $false }
+    if ($s.nested -and -not (Test-SignaturesOk -List $s.nested)) { return $false }
+  }
+  return $true
+}
+
+function Get-SignatureDetails {
+  param([string]$Path)
+  $out = @()
+  $fs = [System.IO.File]::OpenRead($Path)
+  try {
+    $size = $fs.Length
+    if ($size -lt 0x40) { return $out }
+    $head = New-Object byte[] 0x40
+    [void]$fs.Read($head, 0, 0x40)
+    if ($head[0] -ne 0x4D -or $head[1] -ne 0x5A) { return $out }
+    $pe = [System.BitConverter]::ToInt32($head, 0x3C)
+    if ($pe -le 0 -or ($pe + 24 + 128) -gt $size) { return $out }
+    $fs.Position = $pe
+    $nh = New-Object byte[] (4 + 20 + 256)
+    [void]$fs.Read($nh, 0, $nh.Length)
+    if ($nh[0] -ne 0x50 -or $nh[1] -ne 0x45) { return $out }
+    $magic = [System.BitConverter]::ToUInt16($nh, 4 + 20)
+    if ($magic -eq 0x20B) { $dd = 4 + 20 + 112 + 4 * 8 }
+    elseif ($magic -eq 0x10B) { $dd = 4 + 20 + 96 + 4 * 8 }
+    else { return $out }
+    $certOff = [System.BitConverter]::ToUInt32($nh, $dd)
+    $certSize = [System.BitConverter]::ToUInt32($nh, $dd + 4)
+    if ($certOff -eq 0 -or $certSize -lt 8) { return $out }
+    if (($certOff + $certSize) -gt $size) { return $out }
+    $fs.Position = $certOff
+    $raw = New-Object byte[] $certSize
+    $got = 0
+    while ($got -lt $certSize) {
+      $n = $fs.Read($raw, $got, $certSize - $got)
+      if ($n -le 0) { break }
+      $got += $n
+    }
+    if ($got -lt 8) { return $out }
+  } finally { $fs.Dispose() }
+
+  $entry = 0
+  $off = 0
+  while (($off + 8) -le $certSize -and $entry -lt 64) {
+    $len = [System.BitConverter]::ToUInt32($raw, $off)
+    if ($len -lt 8 -or ($off + $len) -gt $certSize) { break }
+    $type = [System.BitConverter]::ToUInt16($raw, $off + 6)
+    if ($type -eq 2) {
+      try {
+        $p7 = New-Object byte[] ($len - 8)
+        [Array]::Copy($raw, $off + 8, $p7, 0, $len - 8)
+        $cms = New-Object System.Security.Cryptography.Pkcs.SignedCms
+        $cms.Decode($p7)
+        $out += @(Get-CmsSigners -Cms $cms -Source 'certificate_table' -Depth 0 -Parent $null -EntryIndex $entry)
+      } catch { }
+    }
+    $entry++
+    $step = [int](($len + 7) -band 0xFFFFFFF8)
+    if ($step -le 0) { break }
+    $off += $step
+  }
+  return $out
+}
+"""

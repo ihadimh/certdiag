@@ -54,6 +54,17 @@ CATEGORY_LABEL = {
 }
 
 
+def _flatten_signatures(items) -> list[dict]:
+    out: list[dict] = []
+    for s in items or []:
+        if not isinstance(s, dict):
+            continue
+        node = {k: v for k, v in s.items() if k != "nested"}
+        out.append(node)
+        out.extend(_flatten_signatures(s.get("nested") or []))
+    return out
+
+
 def _signals(collected: dict) -> dict:
     """把三个来源的原始结论摊开，并标出互相矛盾的情况。
 
@@ -83,6 +94,7 @@ def _signals(collected: dict) -> dict:
 
 def build_report(collected: dict, probes: list[dict], diagnosis: dict, offline: bool,
                  catalog: dict | None = None, timestamp: dict | None = None) -> dict:
+    sigs = _flatten_signatures(collected.get("signatures"))
     return {
         "tool": "certdiag",
         "version": __version__,
@@ -103,7 +115,9 @@ def build_report(collected: dict, probes: list[dict], diagnosis: dict, offline: 
             "signer": collected.get("signer"),
             "signer_expired": collected.get("signer_expired"),
             "timestamper": collected.get("timestamper"),
+            "count": len(sigs),
         },
+        "signatures": sigs,
         "chain": collected.get("chain"),
         "catalog": catalog or {},
         "timestamp": timestamp or {},
@@ -145,6 +159,7 @@ def render_markdown(report: dict) -> str:
     d = report["diagnosis"]
     f = report["file"]
     sig = report["signature"]
+    sigs = report.get("signatures") or []
     chain = report.get("chain") or {}
     lines: list[str] = []
 
@@ -200,6 +215,18 @@ def render_markdown(report: dict) -> str:
         lines.append(f"- 时间戳：{ts.get('subject')}（到期 {ts.get('not_after')}）")
     else:
         lines.append("- 时间戳：无")
+    if len(sigs) > 1:
+        lines.append("")
+        lines.append("### 多签名 / 嵌套签名")
+        lines.append("")
+        lines.append("| # | 来源 | 深度 | 主体 | 有效期至 | 验签 |")
+        lines.append("|---|---|---|---|---|---|")
+        for i, s in enumerate(sigs, 1):
+            lines.append(
+                f"| {i} | {_cell(s.get('source'))} | {s.get('depth')} | "
+                f"{_cell((s.get('subject') or '')[:60])} | "
+                f"{(s.get('not_after') or '')[:10]} | "
+                f"{'通过' if s.get('signature_ok') else '失败'} |")
     lines.append("")
 
     lines.append("## 三、证书链")
@@ -299,6 +326,13 @@ def render_console(report: dict) -> str:
         out.append(f"冲突：{c.get('a')} vs {c.get('b')} —— {c.get('reason')}")
     if d.get("confidence_basis"):
         out.append(f"置信度依据：{d['confidence_basis']}")
+    sigs = report.get("signatures") or []
+    if len(sigs) > 1:
+        out.append(f"多签名：{len(sigs)} 个（含嵌套，见 signatures[]）")
+        for i, s in enumerate(sigs, 1):
+            out.append(f"  {i}. {s.get('source')} 深度{s.get('depth')} "
+                       f"{'通过' if s.get('signature_ok') else '失败'} "
+                       f"{(s.get('subject') or '')[:50]}")
     if d.get("not_checked"):
         out.append("未验证：" + "；".join(d["not_checked"]))
     rc = report.get("revocation_check") or {}

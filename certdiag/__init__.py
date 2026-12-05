@@ -18,7 +18,7 @@ from pathlib import Path
 
 from .errors import UnsupportedPlatformError
 
-__version__ = "2.7.3"
+__version__ = "2.8.0"
 
 __all__ = ["attribute", "__version__"]
 

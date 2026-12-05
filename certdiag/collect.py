@@ -23,16 +23,21 @@ import threading
 from pathlib import Path
 
 from .psworker import PowerShellWorker, hidden_kwargs, script_dir as _script_dir
+from .ps_text import SIG_FUNCTION
 
 PS_SCRIPT = r"""
 param([string]$Path, [string]$Out, [string]$Revoke = 'NoCheck', [string]$Offline = 'false')
 
 $ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Security -ErrorAction SilentlyContinue
+__SIG_FUNCTION__
 $result = [ordered]@{
   path = $null; exists = $false; size = 0; sha256 = $null
   status = $null; status_message = $null
   signer = $null; signer_expired = $false; timestamper = $null
   chain = $null; crl_ocsp_urls = @(); error = $null; signer_eku = @()
+  signatures = @(); signer_count = 0; has_nested_signature = $false
+  signer_signatures_ok = $true; signatures_error = $null
 }
 
 try {
@@ -136,6 +141,17 @@ try {
       chain_status = $cs
     }
     $result.crl_ocsp_urls = @($urls)
+
+    if ($result.status -notin @('NotSigned', 'NotSupportedFileFormat')) {
+      try {
+        $result.signatures = @(Get-SignatureDetails -Path $item.FullName)
+        $result.signer_count = [int](Get-SignatureCount -List $result.signatures)
+        $result.has_nested_signature = ([int](Get-SignatureCount -List $result.signatures) -gt @($result.signatures).Count)
+        $result.signer_signatures_ok = [bool](Test-SignaturesOk -List $result.signatures)
+      } catch {
+        $result.signatures_error = $_.Exception.Message
+      }
+    }
   }
 }
 catch {
@@ -172,7 +188,7 @@ def _collect_subprocess(path: str, timeout: int = 60, revoke: str = "NoCheck",
     with tempfile.TemporaryDirectory(prefix="certdiag_", dir=str(_script_dir())) as td:
         script = Path(td) / "collect.ps1"
         out = Path(td) / "out.json"
-        script.write_text(PS_SCRIPT, encoding="utf-8-sig")
+        script.write_text(PS_SCRIPT.replace("__SIG_FUNCTION__", SIG_FUNCTION), encoding="utf-8-sig")
         cmd = [ps, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
                "-File", str(script), "-Path", path, "-Out", str(out), "-Revoke", revoke,
                "-Offline", ("true" if offline else "false")]

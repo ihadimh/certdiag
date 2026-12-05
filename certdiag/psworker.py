@@ -39,7 +39,7 @@ def hidden_kwargs() -> dict:
         return {"creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)}
     return {}
 
-from .ps_text import TS_FUNCTION
+from .ps_text import SIG_FUNCTION, TS_FUNCTION
 
 WORKER_PS_TEMPLATE = r"""
 $ErrorActionPreference = 'Continue'
@@ -67,6 +67,8 @@ function Get-SigRecord {
     path = $Path; exists = $false; size = 0; sha256 = $null; error_kind = $null
     status = $null; status_message = $null
     signer = $null; signer_expired = $false; timestamper = $null; signer_eku = @()
+    signatures = @(); signer_count = 0; has_nested_signature = $false
+    signer_signatures_ok = $true; signatures_error = $null
     chain = $null; crl_ocsp_urls = @(); error = $null
   }
 
@@ -156,6 +158,16 @@ function Get-SigRecord {
       $rec.chain = [ordered]@{ built = [bool]$built; elements = $elements; chain_status = $cs }
       $rec.crl_ocsp_urls = @($urls)
     }
+    if ($rec.status -notin @('NotSigned', 'NotSupportedFileFormat')) {
+      try {
+        $rec.signatures = @(Get-SignatureDetails -Path $item.FullName)
+        $rec.signer_count = [int](Get-SignatureCount -List $rec.signatures)
+        $rec.has_nested_signature = ([int](Get-SignatureCount -List $rec.signatures) -gt @($rec.signatures).Count)
+        $rec.signer_signatures_ok = [bool](Test-SignaturesOk -List $rec.signatures)
+      } catch {
+        $rec.signatures_error = $_.Exception.Message
+      }
+    }
   }
   catch {
     $rec.error = $_.Exception.Message
@@ -165,6 +177,7 @@ function Get-SigRecord {
 
 while ($true) {
   __TS_FUNCTION__
+  __SIG_FUNCTION__
 
 $line = [Console]::In.ReadLine()
   if ($null -eq $line) { break }
@@ -191,7 +204,8 @@ $line = [Console]::In.ReadLine()
 }
 """
 
-WORKER_PS = WORKER_PS_TEMPLATE.replace("__TS_FUNCTION__", TS_FUNCTION)
+WORKER_PS = (WORKER_PS_TEMPLATE.replace("__TS_FUNCTION__", TS_FUNCTION)
+             .replace("__SIG_FUNCTION__", SIG_FUNCTION))
 
 
 def _find_powershell() -> str:
