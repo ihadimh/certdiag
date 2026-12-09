@@ -232,10 +232,11 @@ def _candidate_dirs() -> list[Path]:
     cands = []
     if env:
         cands.append(Path(env))
+    # 优先用户本地目录；当前目录只作为最后兜底，避免在扫描目录里写临时脚本。
     cands += [
-        Path.cwd() / ".certdiag-tmp",
-        Path(tempfile.gettempdir()) / "certdiag-tmp",
         Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "certdiag" / "worker",
+        Path(tempfile.gettempdir()) / "certdiag-tmp",
+        Path.cwd() / ".certdiag-tmp",
     ]
     return cands
 

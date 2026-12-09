@@ -15,6 +15,8 @@ if not errorlevel 1 set "PY=py -3"
 
 :ready
 if not defined PY goto nopython
+%PY% -c "import sys; raise SystemExit(0 if sys.version_info >= (3,10) else 1)" >nul 2>nul
+if errorlevel 1 goto nopython
 set "FIRST=%~1"
 if "%FIRST%"=="" goto ui
 set "HEAD=%FIRST:~0,1%"
@@ -44,7 +46,7 @@ exit /b 0
 echo.
 echo   [x] Python not found.
 echo.
-echo   Install Python 3.9+ from https://www.python.org/downloads/
+echo   Install Python 3.10+ from https://www.python.org/downloads/
 echo   and check "Add Python to PATH" during setup.
 echo.
 pause

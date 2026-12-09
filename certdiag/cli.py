@@ -23,11 +23,12 @@ from .sarif import dump_sarif
 from . import __version__
 from . import revoke as revoke_policy
 from . import evidence as evidence_layer
-from .pe import inspect as pe_inspect, looks_like_pe_name
+from .pe import PE_EXTS, inspect as pe_inspect, looks_like_pe_name
 from .timestamp import verify as timestamp_verify
 from .winverify import verify as wv_verify, verify_timed as wv_verify_timed
 
-PE_EXT = {".exe", ".dll", ".sys", ".ocx", ".cpl", ".msi", ".ps1", ".cab"}
+# 目录扫描：PE 类型与 pe.PE_EXTS 保持单一来源；脚本/安装包单独补。
+PE_EXT = set(PE_EXTS) | {".msi", ".ps1", ".psm1", ".psd1", ".cab"}
 
 
 _CONF_RANK = {"low": 0, "medium": 1, "high": 2}
@@ -71,6 +72,14 @@ def count_below_confidence(reports: list[dict], minimum: str) -> int:
 
 def _expand(paths: list[str]) -> list[Path]:
     out: list[Path] = []
+    seen_files: set[str] = set()
+
+    def add_file(f: Path) -> None:
+        key = os.path.normcase(os.path.abspath(str(f)))
+        if key not in seen_files:
+            seen_files.add(key)
+            out.append(f)
+
     for p in paths:
         path = Path(p)
         if path.is_dir():
@@ -91,9 +100,9 @@ def _expand(paths: list[str]) -> list[Path]:
                 for name in sorted(files):
                     f = Path(root_dir) / name
                     if f.suffix.lower() in PE_EXT:
-                        out.append(f)
+                        add_file(f)
         elif path.exists():
-            out.append(path)
+            add_file(path)
         else:
             print(f"[跳过] 路径不存在：{p}", file=sys.stderr)
     return out

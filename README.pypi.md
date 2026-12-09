@@ -53,6 +53,7 @@ Windows 经常只给一句“无法验证此文件的签名”。真实原因可
 - **PE 结构**：截断、异常节、可疑结构，区分“文件损坏”和“类型不支持”
 - **批量/CI**：JSON、Markdown、SARIF、退出码 0/1/2/3、`--fail-on`
 - **发布清单**：`verify-manifest` 验 minisign 签名 + 每文件 SHA256 + 现有归因
+- **多签名/嵌套签名**：遍历所有证书表条目和 SignerInfo，`signatures[]` 逐个列出
 - **本机 UI**：`certdiag --ui`，拖拽文件/目录，结果一屏展开
 
 ## 三个结论怎么读

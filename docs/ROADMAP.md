@@ -21,7 +21,7 @@
 | M8 | 发布清单验证 | JSON manifest + SHA256 + minisign + 单文件归因；`verify-manifest` | 已完成 v0.1 | 真实发布样本 | 已完成（Phase 1） |
 | M7 | 发布与维护自动化 | changelog、release notes 模板、issue triage | 持续 | 无 | 进行中 |
 
-## 已完成（截至 v2.9.0）
+## 已完成（截至 v2.9.1）
 
 - 归因引擎 31 分类 + 证据层（冲突 / 未检查 / 置信度）
 - CLI / JSON / Markdown / SARIF
@@ -29,9 +29,9 @@
 - GitHub Action（真实 Windows runner 自测通过）
 - Sigstore 签名（release 附带 `.sigstore.json`）
 - 文档：`CONFIDENCE.md`、`ERRORS.md` + 10 个错误分页
-- 351 个测试，行覆盖 87.3%（新增 manifest 分支）
+- 354 个测试，行覆盖 86.2%
 - M1：`pip install .` / `certdiag --version` / `from certdiag import attribute` / wheel
-  在 windows-latest 全部通过（wheel：`certdiag-2.9.0-py3-none-any.whl`）
+  在 windows-latest 全部通过（wheel：`certdiag-2.9.1-py3-none-any.whl`）
 
 ## 不做
 

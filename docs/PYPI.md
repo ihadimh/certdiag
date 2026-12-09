@@ -2,7 +2,7 @@
 
 当前包名：`certdiag`。
 
-已发布：**2.9.0** — https://pypi.org/project/certdiag/2.9.0/
+已发布：**2.9.1** — https://pypi.org/project/certdiag/2.9.1/
 
 ```bash
 pip install certdiag
@@ -32,7 +32,7 @@ python -m venv .venv-pypi
 
 ## 2. 上传（已完成的首次发布）
 
-首次发布 2.7.2、修复版 2.7.3、嵌套签名版 2.8.0、根白名单版 2.9.0 已完成。后续版本需要 PyPI token 或 Trusted Publishing。
+首次发布 2.7.2、修复版 2.7.3、嵌套签名版 2.8.0、根白名单版 2.9.0、扩展名/路径清理版 2.9.1 已完成。后续版本需要 PyPI token 或 Trusted Publishing。
 
 需要二选一：
 

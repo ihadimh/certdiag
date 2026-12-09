@@ -429,7 +429,7 @@ certdiag/
 │   ├── report.py     # JSON / Markdown / 终端
 │   ├── ui.py         # 本地 Web 界面（http.server + 单页）
 │   └── cli.py        # 命令行
-├── tests/                # 351 个用例（含 Windows API 集成测试）
+├── tests/                # 354 个用例（含 Windows API 集成测试）
 ├── samples/          # 样本生成脚本（有效 / 篡改）
 ├── docs/             # 截图 + rules.json + 技术文章
 ├── verify.py         # 一键自检
@@ -452,10 +452,10 @@ certdiag/
 
 ```bash
 python -m unittest discover -s tests -v
-# Ran 351 tests ... OK
+# Ran 354 tests ... OK
 
 python tools/ui_selftest.py          # 界面 12 项 HTTP 自检
-python verify.py                     # 351 个测试 + 3 个真实场景
+python verify.py                     # 354 个测试 + 3 个真实场景
 ```
 
 测试固定的不变量：
@@ -704,7 +704,7 @@ python -m certdiag "C:\Program Files\XX" --only invalid --json bad.json
 python verify.py --report env.md
 ```
 
-生成的报告包含 Python 版本、PowerShell 路径与版本、`Get-AuthenticodeSignature` / `Get-FileHash` 是否可用、代理状态、可选依赖情况，以及 351 个测试的结果——**CI 抓到的三个环境差异 bug，这份报告能一次性暴露**。
+生成的报告包含 Python 版本、PowerShell 路径与版本、`Get-AuthenticodeSignature` / `Get-FileHash` 是否可用、代理状态、可选依赖情况，以及 354 个测试的结果——**CI 抓到的三个环境差异 bug，这份报告能一次性暴露**。
 
 ## 发布清单验证：`verify-manifest`
 
@@ -746,7 +746,7 @@ min-confidence 不改结论，只改退出码。
 ```yaml
 - uses: actions/checkout@v4
 
-- uses: ihadimh/certdiag@v2.9.0
+- uses: ihadimh/certdiag@v2.9.1
   with:
     paths: dist
     fail-on: invalid
@@ -782,7 +782,7 @@ git clone https://github.com/ihadimh/windows-signature-triage.git "$env:USERPROF
 
 ## 归因规则是公开数据
 
-`attrib.py` 里的判断被整理成 **[docs/rules.json](docs/rules.json)**（22 条规则 + 红线清单），可以直接被文档、其他工具或 agent 消费：
+`attrib.py` 里的判断被整理成 **[docs/rules.json](docs/rules.json)**（37 条规则 + 红线清单），可以直接被文档、其他工具或 agent 消费：
 
 ```json
 {
