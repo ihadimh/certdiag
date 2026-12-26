@@ -77,14 +77,14 @@ timestamp binding, and PE structure — then produces a root cause, advice, and 
 |---|---|
 | Three-valued verdict | `unknown` is a first-class result; “not checked” never becomes “invalid” |
 | Two data sources | PowerShell `Get-AuthenticodeSignature` (catalog fallback) + `WinVerifyTrust` HRESULT |
-| Catalog detection | Distinguishes embedded signatures from catalog-only trust (`catalog_only_trust`) |
+| Catalog detection | Distinguishes embedded signatures from catalog-only trust; validates `.cat` signature, catalog membership, signer EKU and known Microsoft roots |
 | Revocation modes | `off / cache / auto / online` are explicit; unchecked is reported as unchecked |
 | PE structure checks | Section VA / SizeOfImage contradictions become `suspect_pe_structure`, not “bad signature” |
-| Timestamp binding | Parses TSTInfo `messageImprint`, checks TSA EKU and builds the chain at `genTime` |
+| Timestamp binding | Parses TSTInfo `messageImprint`, checks TSA EKU and builds the chain at `genTime`; `--tsa-revoke` also checks TSA revocation |
+| Multi-signature | Walks all certificate-table entries and SignerInfos, including nested signatures, and reports `signatures[]` |
 | Release manifests | Verifies a minisign-signed manifest and every file hash, then reuses per-file attribution |
 
-Timestamp details: binding + TSA chain/EKU are verified, but TSA revocation is **not** checked yet,
-so the confidence remains **medium**, not high.
+Timestamp details: binding + TSA chain/EKU are verified. TSA revocation is **optional** (`--tsa-revoke`); without it the confidence remains **medium**, with it a passed TSA revocation check can reach **high**.
 
 ## Quick start
 

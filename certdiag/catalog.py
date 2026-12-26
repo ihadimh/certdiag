@@ -162,7 +162,7 @@ def _hash_file(admin, handle, alg: str | None) -> bytes:
     return bytes(buf[:size.value])
 
 
-def find_catalog(path: str | os.PathLike) -> CatalogResult:
+def find_catalog(path: str | os.PathLike, timeout: float = 5.0) -> CatalogResult:
     _bind()
     """查找覆盖该文件的 .cat。找不到时 found=False，不抛异常。"""
     p = str(Path(path))
@@ -208,8 +208,8 @@ def find_catalog(path: str | os.PathLike) -> CatalogResult:
             # 完整目录成员语义：让 WinVerifyTrust 用 WINTRUST_CATALOG_INFO 判断，
             # 而不是只信“哈希命中 .cat + .cat 自身签名”。
             try:
-                from .winverify import verify_catalog
-                member = verify_catalog(p, result["catalog_path"], result["member_tag"])
+                from .winverify import verify_catalog_timed
+                member = verify_catalog_timed(p, result["catalog_path"], result["member_tag"], timeout=timeout)
                 result["member_verified"] = (member.get("hresult") == 0)
                 result["member_hresult"] = member.get("hresult")
                 result["member_name"] = member.get("name")

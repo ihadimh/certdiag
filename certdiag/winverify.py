@@ -181,6 +181,34 @@ def verify_catalog(path: str, catalog_path: str, member_tag: str) -> VerifyResul
     return result
 
 
+def verify_catalog_timed(path: str, catalog_path: str, member_tag: str,
+                         timeout: float = 5.0) -> VerifyResult:
+    """Bounded wrapper for catalog member validation.
+
+    A timeout means "not verified", never "not a member" or a signature failure.
+    """
+    if timeout <= 0:
+        return verify_catalog(path, catalog_path, member_tag)
+    import queue
+    import threading
+
+    q: queue.Queue = queue.Queue(maxsize=1)
+
+    def run():
+        try:
+            q.put(verify_catalog(path, catalog_path, member_tag))
+        except Exception as e:  # noqa: BLE001
+            q.put(VerifyResult(hresult=None, hex=None, name=None, desc=None,
+                               error=f"{type(e).__name__}: {e}"))
+
+    threading.Thread(target=run, daemon=True).start()
+    try:
+        return q.get(timeout=timeout)
+    except queue.Empty:
+        return VerifyResult(hresult=None, hex=None, name=None, desc=None,
+                            error=f"目录成员校验超时（{timeout:g}s）")
+
+
 def verify(path: str, offline: bool = False, revoke: str = "off") -> VerifyResult:
     """返回 {hresult, hex, name, desc, error?}；调用失败时 error 有原因。"""
     _load()

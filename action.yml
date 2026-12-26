@@ -34,14 +34,8 @@ runs:
         CERTDIAG_SARIF: ${{ inputs.sarif }}
         CERTDIAG_ARGS: ${{ inputs.args }}
       run: |
-        # 所有输入经 env 传入，不直接拼进脚本，避免表达式注入
+        # 所有输入经 env 传入，不直接拼进脚本，避免表达式注入。
+        # 参数由 Python 按引号规则拆分，带空格的路径和 --sarif 参数不会被切碎。
         $env:PYTHONPATH = $env:CERTDIAG_ACTION_PATH
-        if ($env:CERTDIAG_FAIL_ON -notin @('invalid', 'unknown', 'none')) {
-          throw "fail-on must be invalid, unknown, or none"
-        }
-        $paths = @($env:CERTDIAG_PATHS -split '\s+' | Where-Object { $_ })
-        $extra = @()
-        if ($env:CERTDIAG_ARGS) {
-          $extra = @($env:CERTDIAG_ARGS -split '\s+' | Where-Object { $_ })
-        }
-        & python -m certdiag @paths --fail-on $env:CERTDIAG_FAIL_ON --sarif $env:CERTDIAG_SARIF @extra
+        & python -m certdiag.action_cli
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

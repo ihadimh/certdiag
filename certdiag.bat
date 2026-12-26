@@ -5,18 +5,20 @@ cd /d "%~dp0"
 
 set "PY="
 where python >nul 2>nul
-if not errorlevel 1 set "PY=python"
-if not defined PY goto trypy
-goto ready
+if errorlevel 1 goto trypy
+set "PY=python"
+%PY% -c "import sys; raise SystemExit(0 if sys.version_info >= (3,10) else 1)" >nul 2>nul
+if not errorlevel 1 goto ready
+set "PY="
 
 :trypy
 where py >nul 2>nul
-if not errorlevel 1 set "PY=py -3"
-
-:ready
-if not defined PY goto nopython
+if errorlevel 1 goto nopython
+set "PY=py -3"
 %PY% -c "import sys; raise SystemExit(0 if sys.version_info >= (3,10) else 1)" >nul 2>nul
 if errorlevel 1 goto nopython
+
+:ready
 set "FIRST=%~1"
 if "%FIRST%"=="" goto ui
 set "HEAD=%FIRST:~0,1%"

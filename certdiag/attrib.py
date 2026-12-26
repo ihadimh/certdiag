@@ -35,23 +35,6 @@ HRESULT_MAP: dict[int, tuple[str, str]] = {
     0x800B0003: ("TRUST_E_SUBJECT_FORM_UNKNOWN", "签名主体格式未知"),
 }
 
-# 证书链标志 → 含义（.NET ChainStatus 名称）
-CHAIN_FLAG_MAP: dict[str, str] = {
-    "NotTimeValid": "证书不在有效期内（已过期或尚未生效）",
-    "UntrustedRoot": "根证书不被信任（缺少根证书，或根被移出信任库）",
-    "PartialChain": "证书链不完整（中间证书缺失）",
-    "OfflineRevocation": "吊销服务器不可达，无法确认是否被吊销",
-    "RevocationStatusUnknown": "吊销状态未知",
-    "RevocationUnknown": "吊销状态未知",
-    "InvalidBasicConstraints": "基本约束非法（CA/路径长度不符）",
-    "InvalidKeyUsage": "密钥用法不符（该证书不能用于代码签名）",
-    "InvalidNameConstraints": "名称约束非法",
-    "InvalidPolicyConstraints": "策略约束非法",
-    "NotValidForUsage": "证书用途与该操作不匹配",
-    "HasNotSignature": "证书没有签名",
-    "UnspecifiedError": "未指定的链错误",
-}
-
 VERDICT_VALID = "valid"
 
 # 只放指纹，不按 CN 匹配。未知根（企业自定义 catalog）一律降为 medium。
@@ -293,8 +276,10 @@ def _diagnose_impl(inp: DiagInput) -> Diagnosis:
         cat_ev = evidence + [f"目录签名状态：{status}",
                              f"目录文件：{cat.get('path')}"]
         member_ok = cat.get("member_verified") is True
+        mhr = cat.get("member_hresult")
+        member_code = f"0x{int(mhr):08X}" if isinstance(mhr, int) else "未返回"
         member_detail = (f"目录成员校验：{'通过' if member_ok else '未通过'}"
-                         f"（0x{int(cat.get('member_hresult') or 0):08X}）")
+                         f"（{member_code}）")
         cat_eku = cat.get("signer_eku") or []
         signer_ok = ("1.3.6.1.4.1.311.10.3.6" in cat_eku or
                      "1.3.6.1.4.1.311.10.3.1" in cat_eku)
@@ -363,8 +348,10 @@ def _diagnose_impl(inp: DiagInput) -> Diagnosis:
             cat_signer = cat.get("signer") or ""
             base_ev = evidence + [f"目录文件：{cat_path}", f"目录签名状态：{sig_status or '未知'}"]
             member_ok = cat.get("member_verified") is True
+            mhr = cat.get("member_hresult")
+            member_code = f"0x{int(mhr):08X}" if isinstance(mhr, int) else "未返回"
             member_detail = (f"目录成员校验：{'通过' if member_ok else '未通过'}"
-                             f"（0x{int(cat.get('member_hresult') or 0):08X}）")
+                             f"（{member_code}）")
             cat_eku = cat.get("signer_eku") or []
             signer_ok = ("1.3.6.1.4.1.311.10.3.6" in cat_eku or
                          "1.3.6.1.4.1.311.10.3.1" in cat_eku)

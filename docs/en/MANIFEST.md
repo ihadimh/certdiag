@@ -79,7 +79,7 @@ certdiag verify-manifest .\release\manifest.json `
 | `--strict-extra` | Extra files fail (default: warning only) |
 | `--require-valid-signature` | Every PE in the manifest must be Authenticode `valid` |
 | `--ignore` | Glob ignored when scanning for extra files (repeatable) |
-| `--offline` / `--no-probe` / `--revoke` / `--catalog` / `--timestamp` | Passed to per-file diagnosis |
+| `--offline` / `--no-probe` / `--revoke` / `--catalog` / `--timestamp` / `--tsa-revoke` | Passed to per-file diagnosis |
 
 `--only`, `--fail-on`, `--min-confidence`, `--limit` and `--sarif` are intentionally not supported
 in Phase 1.

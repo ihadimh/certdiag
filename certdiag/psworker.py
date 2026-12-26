@@ -463,26 +463,3 @@ class PowerShellWorker:
             if not line2:
                 raise ConnectionError("工作进程已退出")
             return json.loads(line2)
-
-
-class WorkerPool:
-    """多个 worker 并行，适合扫目录。默认 2 个（PowerShell 启动较重）。"""
-
-    def __init__(self, size: int = 2):
-        self.size = max(1, size)
-        self._workers = [PowerShellWorker() for _ in range(self.size)]
-        self._idx = 0
-        self._lock = threading.Lock()
-
-    def collect(self, path, timeout: float = 30.0) -> dict:
-        with self._lock:
-            self._idx = (self._idx + 1) % self.size
-            w = self._workers[self._idx]
-        return w.collect(path, timeout)
-
-    def close(self):
-        for w in self._workers:
-            try:
-                w.close()
-            except Exception:  # noqa: BLE001
-                pass

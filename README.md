@@ -429,7 +429,7 @@ certdiag/
 │   ├── report.py     # JSON / Markdown / 终端
 │   ├── ui.py         # 本地 Web 界面（http.server + 单页）
 │   └── cli.py        # 命令行
-├── tests/                # 354 个用例（含 Windows API 集成测试）
+├── tests/                # 361 个用例（含 Windows API 集成测试）
 ├── samples/          # 样本生成脚本（有效 / 篡改）
 ├── docs/             # 截图 + rules.json + 技术文章
 ├── verify.py         # 一键自检
@@ -452,10 +452,10 @@ certdiag/
 
 ```bash
 python -m unittest discover -s tests -v
-# Ran 354 tests ... OK
+# Ran 361 tests ... OK
 
 python tools/ui_selftest.py          # 界面 12 项 HTTP 自检
-python verify.py                     # 354 个测试 + 3 个真实场景
+python verify.py                     # 361 个测试 + 3 个真实场景
 ```
 
 测试固定的不变量：
@@ -572,13 +572,13 @@ python -m certdiag app.exe --revoke=auto    # 推荐：先探路再决定要不�
 也算作失败（退出码 1）。默认的 `--fail-on invalid` 不会因为"没签名"而失败——这是两个不同的用途，
 别混用。
 
-## JSON 输出结构（v2.1.1 起固定）
+## JSON 输出结构（schema_version=2；新增字段向后兼容）
 
 ```json
 {
   "schema_version": 2,
   "tool": "certdiag",
-  "tool_version": "1.6.0",
+  "tool_version": "2.9.2",
   "generated_at": "2026-11-19T07:30:00+08:00",
   "count": 2,
   "reports": [
@@ -704,7 +704,7 @@ python -m certdiag "C:\Program Files\XX" --only invalid --json bad.json
 python verify.py --report env.md
 ```
 
-生成的报告包含 Python 版本、PowerShell 路径与版本、`Get-AuthenticodeSignature` / `Get-FileHash` 是否可用、代理状态、可选依赖情况，以及 354 个测试的结果——**CI 抓到的三个环境差异 bug，这份报告能一次性暴露**。
+生成的报告包含 Python 版本、PowerShell 路径与版本、`Get-AuthenticodeSignature` / `Get-FileHash` 是否可用、代理状态、可选依赖情况，以及 361 个测试的结果——**CI 抓到的三个环境差异 bug，这份报告能一次性暴露**。
 
 ## 发布清单验证：`verify-manifest`
 
@@ -746,7 +746,7 @@ min-confidence 不改结论，只改退出码。
 ```yaml
 - uses: actions/checkout@v4
 
-- uses: ihadimh/certdiag@v2.9.1
+- uses: ihadimh/certdiag@v2.9.2
   with:
     paths: dist
     fail-on: invalid

@@ -38,7 +38,7 @@
 改完任何东西，跑这三条：
 
 ```powershell
-python -m unittest discover -s tests     # 354 个用例
+python -m unittest discover -s tests     # 361 个用例
 python verify.py                         # 4 个真实场景
 python -m certdiag "C:\Windows\System32\cmd.exe" --no-probe
 ```
@@ -126,7 +126,7 @@ python -c "import certdiag; print(certdiag.__version__)"
 | 内网地址默认不探测 | `probe_url('http://127.0.0.1/...')` → `skipped_private` |
 | 签名门禁能拦 | 未签名文件 + `--require-signature` → 退出码 1 |
 | 错误码含义正确 | `certutil -error` 对照 `CODES` 表 |
-| JSON 结构固定 | 单文件与多文件都是 `{schema_version, reports}` |
+| JSON 顶层结构固定 | 单文件与多文件都是 `{schema_version, reports}`；字段只做向后兼容追加 |
 
 **未验证**（别当成结论说）
 
@@ -145,6 +145,6 @@ python -c "import certdiag; print(certdiag.__version__)"
 3. **只读**：不装证书、不改注册表、不绕过校验、默认不探测内网。
 4. **判定顺序**：PE 结构 → 已吊销 → 强错误码 → 目录签名 → 时间/链 → 兜底。
    吊销和结构损坏必须排在有效期、时间戳之前。
-5. **JSON 结构**：`{schema_version, tool, tool_version, generated_at, count, reports}`，不随条数变化。
+5. **JSON 结构**：`{schema_version, tool, tool_version, generated_at, count, reports}`，不随条数变化；新增字段必须向后兼容，不随意升 schema_version。
 
 违反上面任一条，测试可能还是绿的，但工具会开始给出错误结论。

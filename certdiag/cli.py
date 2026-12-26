@@ -8,9 +8,11 @@
 from __future__ import annotations
 
 import argparse
+from collections import OrderedDict
 from datetime import datetime
 import os
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -108,7 +110,9 @@ def _expand(paths: list[str]) -> list[Path]:
     return out
 
 
-_CAT_SIG_CACHE: dict[str, dict] = {}
+_CAT_SIG_CACHE: OrderedDict[str, dict] = OrderedDict()
+_CAT_SIG_CACHE_LOCK = threading.Lock()
+_CAT_SIG_CACHE_MAX = 256
 
 
 def _policy_advice(path: Path) -> list[str]:
@@ -128,20 +132,25 @@ def _policy_advice(path: Path) -> list[str]:
     ]
 
 
-def _catalog_info(path: Path) -> dict:
+def _catalog_info(path: Path, timeout: float = 5.0) -> dict:
     """查找覆盖该文件的 .cat，并验证 .cat 自身的签名。
 
     .cat 的签名验证要跑一次 PowerShell 采集（约 30~50 ms），而一个 .cat
     通常覆盖成百上千个文件。按 .cat 路径缓存，批量扫描才不会被这一步拖慢。
     """
-    cat = find_catalog(path)
+    cat = find_catalog(path, timeout=timeout)
     cat_path = cat.get("catalog_path")
     if not cat_path:
         return {"found": False, "path": None, "error": cat.get("error")}
-    cat_sig = _CAT_SIG_CACHE.get(cat_path)
+    with _CAT_SIG_CACHE_LOCK:
+        cat_sig = _CAT_SIG_CACHE.get(cat_path)
     if cat_sig is None:
         cat_sig = collect(cat_path)
-        _CAT_SIG_CACHE[cat_path] = cat_sig
+        with _CAT_SIG_CACHE_LOCK:
+            _CAT_SIG_CACHE[cat_path] = cat_sig
+            _CAT_SIG_CACHE.move_to_end(cat_path)
+            while len(_CAT_SIG_CACHE) > _CAT_SIG_CACHE_MAX:
+                _CAT_SIG_CACHE.popitem(last=False)
     signer = (cat_sig.get("signer") or {}).get("subject")
     return {
         "found": True,
@@ -224,7 +233,7 @@ def diagnose_one(path: Path, offline: bool, no_probe: bool, timeout: float,
             or collected.get("status") in ("NotSigned", "NotSupportedFileFormat")
             or collected.get("hresult") in (0x800B0100, 0)
             or (pe_info or {}).get("is_pe") and collected.get("status") == "Valid"):
-        catalog = _catalog_info(path)
+        catalog = _catalog_info(path, timeout=timeout)
 
     emit(f"目录签名：found={catalog.get('found')} path={catalog.get('path')}")
 
